@@ -329,16 +329,6 @@ const isUnitMatch = (b: any, unitId: string, unitTitleAr?: string) => {
 
     setAllBookings(bookings);
 
-    // Hard delete mock test records from DB
-    const mockBookings = bookings.filter((b: any) => {
-      const name = String(b.name || '').trim();
-      return ['مراد لاغا', 'مينا صبرى', 'عاصم بن صالح', 'محمد عبدالحفيظ', 'عبدالحفيظ', 'حسني معمر', 'صبرى يوسف', 'MFl', 'mfl', 'احمد الحسنى', 'احمد فارس شيخو', 'رعد سلمان', 'مصطفي احمد', 'Ahmed', 'ahmed', 'محمد خليل', 'ابودراز', 'أبودراز'].some(m => name.toLowerCase().includes(m.toLowerCase()));
-    });
-    if (mockBookings.length > 0) {
-      Promise.all(mockBookings.map((b: any) => deleteDbBooking(b.id)))
-        .catch(() => {});
-    }
-
     setTodaySchedule({
       in:  confirmed.filter((b: any) => b.checkIn  === targetDateStr),
       out: confirmed.filter((b: any) => b.checkOut === targetDateStr),

@@ -90,7 +90,6 @@ interface CacheEntry<T> {
 let cachedBookings: CacheEntry<any[]> | null = null;
 let inFlightBookingsPromise: Promise<any[]> | null = null;
 const BOOKINGS_CACHE_TTL_MS = 6000; // 6 seconds
-let lastCleanupTime = 0;
 
 export async function invalidateBookingsCache() {
   cachedBookings = null;
@@ -120,21 +119,6 @@ export async function getFreshDbBookings(nonce?: string, forceFresh?: boolean): 
       ]);
 
       const data = [...(p1.data || []), ...(p2.data || [])];
-
-      // --- AUTO-CLEANUP: Expired pending requests (non-blocking) ---
-      const today = new Date().toISOString().split('T')[0];
-      const pendingStatuses = ['جديد', 'قيد المراجعة', 'pending', 'رد جديد'];
-      
-      const expiredIds = (data || [])
-        .filter((b: any) => pendingStatuses.includes(b.status) && normalizeDateString(b.check_in) < today)
-        .map((b: any) => b.id);
-
-      if (expiredIds.length > 0 && Date.now() - lastCleanupTime > 3600000) {
-        lastCleanupTime = Date.now();
-        supabase.from('bookings').delete().in('id', expiredIds).then(() => {
-          cachedBookings = null;
-        }).catch((err: any) => console.error('[CLEANUP] error:', err));
-      }
 
   const detectPaymentStatus = (b: any) => {
     const noteStr = String(b.notes || '').trim().toLowerCase();
@@ -239,7 +223,6 @@ export async function getFreshDbBookings(nonce?: string, forceFresh?: boolean): 
   };
 
   const mapped = (data || [])
-    .filter((b: any) => !expiredIds.includes(b.id))
     .map((b: any) => {
       const totalAmount = Number(b.total_amount || 0);
       const commission = Number(b.commission || 0);
