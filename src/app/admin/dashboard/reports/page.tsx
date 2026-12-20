@@ -20,6 +20,7 @@ import { getDbCustomerNotes } from '@/lib/actions/db';
 type PaymentSplitItem = {
   method: string;
   amount: number | string;
+  date?: string;
 };
 
 const parsePaymentSplitsFromString = (raw: string, fallbackTotal: number = 0): PaymentSplitItem[] => {
@@ -31,24 +32,32 @@ const parsePaymentSplitsFromString = (raw: string, fallbackTotal: number = 0): P
   const parsed: PaymentSplitItem[] = [];
 
   for (const part of parts) {
-    const colonMatch = part.match(/^(.*?)\s*[:=]\s*(\d+(?:\.\d+)?)/);
+    const dateTagMatch = part.match(/\(([^)]+)\)\s*$/);
+    const extractedDate = dateTagMatch ? dateTagMatch[1].trim() : undefined;
+    const partWithoutDate = dateTagMatch ? part.slice(0, dateTagMatch.index).trim() : part;
+
+    const colonMatch = partWithoutDate.match(/^(.*?)\s*[:=]\s*(\d+(?:\.\d+)?)/);
     if (colonMatch) {
       let m = colonMatch[1].replace(/ج\.?م|جنيه/g, '').trim();
       let a = parseFloat(colonMatch[2]) || '';
-      parsed.push({ method: m || 'كاش', amount: a });
+      parsed.push({ method: m || 'كاش', amount: a, ...(extractedDate ? { date: extractedDate } : {}) });
       continue;
     }
 
-    const revMatch = part.match(/^(\d+(?:\.\d+)?)\s*(?:ج\.?م|جنيه)?\s*(.*)$/);
+    const revMatch = partWithoutDate.match(/^(\d+(?:\.\d+)?)\s*(?:ج\.?م|جنيه)?\s*(.*)$/);
     if (revMatch && revMatch[2].trim()) {
       let a = parseFloat(revMatch[1]) || '';
       let m = revMatch[2].trim() || 'كاش';
-      parsed.push({ method: m, amount: a });
+      parsed.push({ method: m, amount: a, ...(extractedDate ? { date: extractedDate } : {}) });
       continue;
     }
 
-    if (part) {
-      parsed.push({ method: part, amount: fallbackTotal > 0 && parsed.length === 0 ? fallbackTotal : '' });
+    if (partWithoutDate) {
+      parsed.push({
+        method: partWithoutDate,
+        amount: fallbackTotal > 0 && parsed.length === 0 ? fallbackTotal : '',
+        ...(extractedDate ? { date: extractedDate } : {}),
+      });
     }
   }
 
@@ -100,7 +109,7 @@ const parseDetailedSplits = (
     if (customSplits.length > 0) return customSplits;
   }
 
-  return splits.map(s => ({ ...s, date: fallbackDate }));
+  return splits.map(s => ({ ...s, date: s.date || fallbackDate }));
 };
 
 // Units will be fetched dynamically from the database
@@ -322,6 +331,7 @@ function ReportsContent() {
   const [modalSplits, setModalSplits] = useState<Array<{ method: string; amount: number | string; date?: string }>>([]);
   const [modalCustomNotes, setModalCustomNotes] = useState<string>('');
   const [isSavingPaymentModal, setIsSavingPaymentModal] = useState<boolean>(false);
+  const [paymentModalError, setPaymentModalError] = useState<string>('');
   const [activeTab, setActiveTab] = useState<'operational' | 'expenses'>(() => {
     const tab = searchParams.get('tab');
     if (tab === 'operational' || tab === 'expenses') return tab;
@@ -659,6 +669,7 @@ function ReportsContent() {
   // ── دوال نافذة تفاصيل طريقة الدفع وسداد المتبقي (المربع الصغير) ──
   const openPaymentBreakdownModal = (row: any) => {
     const fullBooking = bookings.find(b => b.id === row.id) || row;
+    setPaymentModalError('');
     setPaymentModalRow(row);
     const dateFallback = row.bookingDate || row.checkIn || '';
     let splits = parseDetailedSplits(
@@ -746,6 +757,7 @@ function ReportsContent() {
 
   const handleSavePaymentModal = async () => {
     if (!paymentModalRow) return;
+    setPaymentModalError('');
     setIsSavingPaymentModal(true);
     try {
       const validSplits = modalSplits.filter(s => s.method && s.amount !== '' && !isNaN(Number(s.amount)));
@@ -758,7 +770,12 @@ function ReportsContent() {
       const isClean = bookingTarget > 0 && remaining === 0 && totalPaid >= bookingTarget;
 
       const formattedPaymentMethod = validSplits.length > 0
-        ? validSplits.map(s => `${s.method}: ${s.amount} ج.م`).join(' | ')
+        ? validSplits
+            .map(s => {
+              const d = s.date ? String(s.date).trim() : '';
+              return d ? `${s.method}: ${s.amount} ج.م (${d})` : `${s.method}: ${s.amount} ج.م`;
+            })
+            .join(' | ')
         : (paymentModalRow.paymentMethod || 'كاش');
 
       const finalNotes = modalCustomNotes !== undefined && modalCustomNotes !== null ? String(modalCustomNotes).trim() : (paymentModalRow.notes || '');
@@ -789,10 +806,13 @@ function ReportsContent() {
       }
 
       setPaymentModalRow(null);
+      setPaymentModalError('');
       setSaveStatus('✅ تم تحديث بيانات الدفع بنجاح');
       setTimeout(() => setSaveStatus(''), 3000);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to save payment modal:', err);
+      const msg = err?.message ? `فشل الحفظ: ${err.message}` : 'فشل حفظ بيانات الدفع. تأكد من الإنترنت وحاول تاني.';
+      setPaymentModalError(msg);
       setSaveStatus('❌ فشل حفظ بيانات الدفع');
     } finally {
       setIsSavingPaymentModal(false);
@@ -3144,6 +3164,13 @@ function ReportsContent() {
                       className="w-full bg-[#FDFBF7] border border-[#EAE4D9] rounded-xl p-2.5 text-xs font-bold text-[#2A2723] outline-none focus:border-[#C1A68D]"
                     />
                   </div>
+
+                  {/* رسالة خطأ ظاهرة داخل النافذة عند فشل الحفظ */}
+                  {paymentModalError && (
+                    <div className="bg-rose-50 border border-rose-300 text-rose-800 text-xs font-bold rounded-xl px-3.5 py-2.5">
+                      ❌ {paymentModalError}
+                    </div>
+                  )}
 
                   {/* أزرار الحفظ والإلغاء */}
                   <div className="flex gap-2 pt-2 border-t border-[#EAE4D9]">
