@@ -137,27 +137,29 @@ export default function FinancePage() {
   const [selectedMonth, setSelectedMonth] = useState(-1);
   const [selectedYear, setSelectedYear] = useState(-1);
   const [isLoading, setIsLoading] = useState(true);
-  const [adminRole, setAdminRole] = useState<string>('Super Admin');
+  const [adminRole, setAdminRole] = useState<string>('');
 
 
 
   useEffect(() => {
-    const info = typeof window !== 'undefined' ? JSON.parse(sessionStorage.getItem('adminInfo') || '{}') : {};
-    if (info?.role) setAdminRole(info.role);
+    try {
+      const info = typeof window !== 'undefined' ? JSON.parse(sessionStorage.getItem('adminInfo') || '{}') : {};
+      if (info?.role) setAdminRole(info.role);
+    } catch {}
     setSelectedMonth(new Date().getMonth());
     setSelectedYear(new Date().getFullYear());
   }, []);
 
-  const isAkoura = adminRole === 'Akoura' || adminRole === 'Aura';
+  const isAkoura = adminRole === 'Akoura' || adminRole === 'Aura' || adminRole === 'Partner';
   const isMohsen = adminRole === 'Mohsen';
 
   const loadData = async () => {
     setIsLoading(true);
     try {
       const [b, expData, salData, unitsData] = await Promise.all([
-        getBookings(),
-        getDbExpenses(),
-        getDbSalaries(),
+        getBookings(Date.now().toString()),
+        getDbExpenses(true),
+        getDbSalaries().catch(() => []),
         getSystemUnits(),
       ]);
       setBookings(b);
@@ -187,6 +189,7 @@ export default function FinancePage() {
 
 
   const monthlyRollupData = useMemo(() => {
+    const CONFIRMED_STATUSES = ['approved', 'مؤكد', 'مؤكد/دخول', 'مغادر/تنظيف', 'مغادر/تم'];
     const activeYear = selectedYear !== -1 ? selectedYear : new Date().getFullYear();
     const result = [];
 
@@ -194,7 +197,7 @@ export default function FinancePage() {
       // Month bookings
       const mBookings = bookings.filter((b: any) => {
         if (b.status === 'deleted') return false;
-        if (b.status !== 'approved' && b.status !== 'مؤكد') return false;
+        if (!CONFIRMED_STATUSES.includes(b.status)) return false;
         const parsed = parseDateYM(b.checkIn);
         if (!parsed || parsed.month !== m || parsed.year !== activeYear) return false;
 
@@ -247,9 +250,10 @@ export default function FinancePage() {
 
   // ── الحجوزات المؤكدة للشهر المختار ──
   const monthlyBookings = useMemo(() => {
+    const CONFIRMED_STATUSES = ['approved', 'مؤكد', 'مؤكد/دخول', 'مغادر/تنظيف', 'مغادر/تم'];
     return bookings.filter((b: any) => {
       if (b.status === 'deleted') return false;
-      if (b.status !== 'approved' && b.status !== 'مؤكد') return false;
+      if (!CONFIRMED_STATUSES.includes(b.status)) return false;
       const parsed = parseDateYM(b.checkIn);
       if (!parsed || parsed.month !== selectedMonth || parsed.year !== selectedYear) return false;
       if (isMohsen) return isMohsenBookingMatch(b, units);
@@ -275,11 +279,16 @@ export default function FinancePage() {
     );
   }, [salaries, selectedMonth, selectedYear]);
 
-  // إجمالي الرواتب
+  // إجمالي الرواتب (استبعاد الخصومات deduction لأنها ليست مصروفاً، وحصر رواتب المصروفات في مزار 1 و2 لمنع الازدواج)
   const salariesFromExpenses = monthlyExpenses
-    .filter(e => e.category === 'رواتب' || e.category === 'مرتبات' || e.category === 'مرتب')
+    .filter(e =>
+      (e.branch === 1 || e.branch === 2 || e.branch === '1' || e.branch === '2' || e.branch === 12 || e.branch === '12' || !e.branch) &&
+      (e.category === 'رواتب' || e.category === 'مرتبات' || e.category === 'مرتب')
+    )
     .reduce((s, e) => s + (parseFloat(e.amount) || 0), 0);
-  const salariesTotal = monthlySalaries.reduce((sum, s) => sum + (parseFloat(s.amount) || 0), 0) + salariesFromExpenses;
+  const salariesTotal = monthlySalaries
+    .filter((s: any) => s.entry_type !== 'deduction')
+    .reduce((sum, s) => sum + (parseFloat(s.amount) || 0), 0) + salariesFromExpenses;
 
   // المصروفات التشغيلية لـ مزار 1 ومزار 2 (غير الرواتب)
   const mazar12Expenses = monthlyExpenses
@@ -331,7 +340,7 @@ export default function FinancePage() {
   // ════════════════════════════════════════════════
   const mazar3Bookings = monthlyBookings.filter(b => {
     const u = units.find(u => u.id === b.apartmentId);
-    return u?.branch === 3;
+    return u?.branch === 3 || String(b.apartmentId || '').startsWith('p-s');
   });
 
   const mazar3Revenue = mazar3Bookings.reduce((sum, b) => sum + parseFloat(b.totalAmount || 0), 0);

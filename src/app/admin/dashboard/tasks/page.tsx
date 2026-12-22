@@ -61,7 +61,7 @@ export default function TasksPage() {
     }
   }, []);
 
-  const canManage = adminRole !== 'Partner' && adminRole !== 'Akoura';
+  const canManage = !['Partner', 'Akoura', 'Aura', 'Mohsen'].includes(adminRole);
 
   const isMoamenOrMedhat = () => {
     if (typeof window === 'undefined') return false;
@@ -124,8 +124,8 @@ export default function TasksPage() {
     return todos.filter((t) => {
       if (statusFilter === 'pending' && t.completed) return false;
       if (statusFilter === 'completed' && !t.completed) return false;
-      if (selectedDateFilter !== 'all' && t.created_at) {
-        if (!t.created_at.startsWith(selectedDateFilter)) return false;
+      if (selectedDateFilter !== 'all') {
+        if (!t.created_at || !t.created_at.startsWith(selectedDateFilter)) return false;
       }
       return true;
     });
@@ -158,7 +158,7 @@ export default function TasksPage() {
     const newStatus = !item.completed;
     const currentAdmin = getLoggedInAdminName();
     
-    // Immediate UI optimistic update
+    const prevTodos = todos;
     setTodos((prev) =>
       prev.map((t) =>
         t.id === item.id
@@ -176,6 +176,8 @@ export default function TasksPage() {
       await updateDbTodoStatus(item.id, newStatus, currentAdmin);
     } catch (err) {
       console.error(err);
+      setTodos(prevTodos);
+      setError('فشل تحديث حالة المهمة، تم التراجع عن التغيير.');
     }
   };
 
@@ -186,11 +188,14 @@ export default function TasksPage() {
       return;
     }
     if (!window.confirm('هل تريد حذف هذه المهمة نهائياً من قاعدة البيانات؟')) return;
+    const prevTodos = todos;
     setTodos((prev) => prev.filter((t) => t.id !== id));
     try {
       await deleteDbTodo(id);
     } catch (err) {
       console.error(err);
+      setTodos(prevTodos);
+      setError('فشل حذف المهمة، تم التراجع عن التغيير.');
     }
   };
 

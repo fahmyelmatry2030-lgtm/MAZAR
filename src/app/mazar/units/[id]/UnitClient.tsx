@@ -23,11 +23,14 @@ const formatDate = (dateStr: string) => {
   return formatDateDMY(dateStr);
 };
 
-const getTodayStr = () => new Date().toISOString().split('T')[0];
+const getTodayStr = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
 const getTomorrowStr = () => {
   const d = new Date();
-  d.setDate(d.getDate() + 1);
-  return d.toISOString().split('T')[0];
+  const t = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
 };
 
 const fixImagePath = (src?: string) => {
@@ -130,17 +133,33 @@ export default function UnitDetailsPage({ initialUnit }: { initialUnit: any }) {
     fetchBooked();
   }, [id]);
 
-  // ── Check availability when dates change ───────────────────────────
+  // ── Check availability when dates or unit status change ────────────
   useEffect(() => {
     if (!checkIn || !checkOut || !id) return;
+    if (status === 'صيانة') {
+      setUnitAvailable(false);
+      return;
+    }
     const isBooked = bookedDates.some(d => d >= checkIn && d < checkOut);
     setUnitAvailable(!isBooked);
-  }, [checkIn, checkOut, bookedDates, id]);
+  }, [checkIn, checkOut, bookedDates, id, status]);
 
   // ── Submit booking ──────────────────────────────────────────────────
   const handleSubmitBooking = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name || !phone) return;
+    if (status === 'صيانة') {
+      setBookingError(isRTL ? 'هذه الوحدة في الصيانة حالياً ولا يمكن حجزها.' : 'This unit is currently under maintenance.');
+      return;
+    }
+    if (!checkIn || !checkOut || checkOut <= checkIn) {
+      setBookingError(isRTL ? 'تاريخ المغادرة يجب أن يكون بعد تاريخ الوصول.' : 'Check-out must be after check-in.');
+      return;
+    }
+    if (!unitAvailable) {
+      setBookingError(isRTL ? 'هذه الوحدة محجوزة في التواريخ المختارة.' : 'This unit is not available for the selected dates.');
+      return;
+    }
     if (!rulesAccepted) {
       alert(isRTL ? 'يرجى الموافقة على قواعد وشروط الإقامة للمتابعة.' : 'Please agree to house rules to proceed.');
       return;
@@ -535,7 +554,12 @@ export default function UnitDetailsPage({ initialUnit }: { initialUnit: any }) {
                         label={isRTL ? 'السنة' : 'Year'}
                         value={checkIn.split('-')[0]}
                         options={[new Date().getFullYear().toString(), (new Date().getFullYear() + 1).toString()]}
-                        onSelect={(v: string) => setCheckIn(`${v}-${checkIn.split('-')[1]}-${checkIn.split('-')[2]}`)}
+                        onSelect={(v: string) => {
+                          const m = checkIn.split('-')[1];
+                          const maxDay = getDaysInMonth(+v, +m);
+                          const safeDay = String(Math.min(+checkIn.split('-')[2], maxDay)).padStart(2, '0');
+                          setCheckIn(`${v}-${m}-${safeDay}`);
+                        }}
                       />
                     </div>
                   </div>
@@ -560,14 +584,24 @@ export default function UnitDetailsPage({ initialUnit }: { initialUnit: any }) {
                         label={isRTL ? 'الشهر' : 'Month'}
                         value={checkOut.split('-')[1]}
                         options={Array.from({ length: 12 }, (_, i) => (i + 1).toString().padStart(2, '0'))}
-                        onSelect={(v: string) => setCheckOut(`${checkOut.split('-')[0]}-${v}-${checkOut.split('-')[2]}`)}
+                        onSelect={(v: string) => {
+                          const y = checkOut.split('-')[0];
+                          const maxDay = getDaysInMonth(+y, +v);
+                          const safeDay = String(Math.min(+checkOut.split('-')[2], maxDay)).padStart(2, '0');
+                          setCheckOut(`${y}-${v}-${safeDay}`);
+                        }}
                         color="red"
                       />
                       <ManualPicker
                         label={isRTL ? 'السنة' : 'Year'}
                         value={checkOut.split('-')[0]}
                         options={[new Date().getFullYear().toString(), (new Date().getFullYear() + 1).toString()]}
-                        onSelect={(v: string) => setCheckOut(`${v}-${checkOut.split('-')[1]}-${checkOut.split('-')[2]}`)}
+                        onSelect={(v: string) => {
+                          const m = checkOut.split('-')[1];
+                          const maxDay = getDaysInMonth(+v, +m);
+                          const safeDay = String(Math.min(+checkOut.split('-')[2], maxDay)).padStart(2, '0');
+                          setCheckOut(`${v}-${m}-${safeDay}`);
+                        }}
                         color="red"
                       />
                     </div>

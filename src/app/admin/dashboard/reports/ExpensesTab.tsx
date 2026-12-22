@@ -147,26 +147,29 @@ export default function ExpensesTab() {
     return parseDateYearMonth(dateStr) !== null;
   };
 
-  const [adminRole, setAdminRole] = useState<string>('Super Admin');
+  const [adminRole, setAdminRole] = useState<string>('');
   const [currentUserName, setCurrentUserName] = useState<string>('');
   const [currentUsername, setCurrentUsername] = useState<string>('');
 
   useEffect(() => {
-    const info = typeof window !== 'undefined' ? JSON.parse(sessionStorage.getItem('adminInfo') || '{}') : {};
-    if (info) {
-      setAdminRole(info.role || '');
-      setCurrentUserName(info.name || '');
-      setCurrentUsername(info.username || '');
-      if (info.role === 'Akoura' || info.role === 'Aura') {
-        setNewExpense(prev => ({ ...prev, branch: '3' }));
-      } else if (info.role === 'Mohsen') {
-        setNewExpense(prev => ({ ...prev, branch: '12' }));
-        setSelectedBranch('12');
+    try {
+      const info = typeof window !== 'undefined' ? JSON.parse(sessionStorage.getItem('adminInfo') || '{}') : {};
+      if (info) {
+        setAdminRole(info.role || '');
+        setCurrentUserName(info.name || '');
+        setCurrentUsername(info.username || '');
+        if (info.role === 'Akoura' || info.role === 'Aura' || info.role === 'Partner') {
+          setNewExpense(prev => ({ ...prev, branch: '3' }));
+          setSelectedBranch('3');
+        } else if (info.role === 'Mohsen') {
+          setNewExpense(prev => ({ ...prev, branch: '12' }));
+          setSelectedBranch('12');
+        }
       }
-    }
+    } catch {}
   }, []);
 
-  const isAkoura = adminRole === 'Akoura' || adminRole === 'Aura';
+  const isAkoura = adminRole === 'Akoura' || adminRole === 'Aura' || adminRole === 'Partner';
   const isMohsen = adminRole === 'Mohsen';
   // الاعتماد متاح حصرياً لمؤمن ومدحت فقط فقط
   const isOwner = useMemo(() => {
@@ -219,12 +222,14 @@ export default function ExpensesTab() {
       const data = await getDbExpenses(true);
       let cleanData = data || [];
       if (typeof window !== 'undefined') {
-        const info = JSON.parse(sessionStorage.getItem('adminInfo') || '{}');
-        if (info?.role === 'Akoura') {
-          cleanData = cleanData.filter((e: any) => e.branch === 3);
-        } else if (info?.role === 'Mohsen') {
-          cleanData = cleanData.filter((e: any) => [1, 2, 12].includes(Number(e.branch) || 12));
-        }
+        try {
+          const info = JSON.parse(sessionStorage.getItem('adminInfo') || '{}');
+          if (['Akoura', 'Aura', 'Partner'].includes(info?.role)) {
+            cleanData = cleanData.filter((e: any) => Number(e.branch) === 3);
+          } else if (info?.role === 'Mohsen') {
+            cleanData = cleanData.filter((e: any) => [1, 2, 12].includes(Number(e.branch) || 12));
+          }
+        } catch {}
       }
       setExpenses(cleanData);
       setError(null);
@@ -326,7 +331,7 @@ export default function ExpensesTab() {
         amount: '',
         description: '',
         date: getDefaultDate(),
-        branch: isMohsen ? '12' : (isAkoura ? '3' : '12'),
+        branch: isMohsen ? '12' : (isAkoura ? '3' : (selectedBranch !== 'all' ? selectedBranch : '12')),
         from_entity: '',
         to_entity: '',
         ordered_by: '',
@@ -380,8 +385,11 @@ export default function ExpensesTab() {
       if (freshData) {
         let clean = freshData;
         if (typeof window !== 'undefined') {
-          const info = JSON.parse(sessionStorage.getItem('adminInfo') || '{}');
-          if (info?.role === 'Akoura') clean = clean.filter((e: any) => e.branch === 3);
+          try {
+            const info = JSON.parse(sessionStorage.getItem('adminInfo') || '{}');
+            if (['Akoura', 'Aura', 'Partner'].includes(info?.role)) clean = clean.filter((e: any) => Number(e.branch) === 3);
+            else if (info?.role === 'Mohsen') clean = clean.filter((e: any) => [1, 2, 12].includes(Number(e.branch) || 12));
+          } catch {}
         }
         setExpenses(clean);
       }
@@ -405,7 +413,13 @@ export default function ExpensesTab() {
 
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingExpense) return;
+    if (!editingExpense || saving) return;
+    const parsedEditAmount = parseFloat(editingExpense.amount);
+    if (!parsedEditAmount || isNaN(parsedEditAmount) || parsedEditAmount <= 0) {
+      alert('الرجاء إدخال مبلغ صحيح أكبر من صفر');
+      return;
+    }
+    setSaving(true);
     try {
       let cleanDate = editingExpense.date;
       if (cleanDate && typeof cleanDate === 'string') {
@@ -435,6 +449,8 @@ export default function ExpensesTab() {
     } catch (error: any) {
       console.error('Error saving expense edit:', error);
       alert('خطأ في التعديل: ' + (error.message || 'خطأ غير معروف'));
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -446,7 +462,7 @@ export default function ExpensesTab() {
     if (!confirm('هل أنت متأكد من الحذف؟')) return;
     try {
       await deleteDbExpense(id);
-      loadExpenses();
+      await loadExpenses();
     } catch (error: any) {
       alert(error.message);
     }

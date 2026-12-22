@@ -25,16 +25,27 @@ export default function FinancialSummaryTab({
 }: FinancialSummaryTabProps) {
   const [expenses, setExpenses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [adminRole, setAdminRole] = useState<string>('Super Admin');
+  const [adminRole, setAdminRole] = useState<string>('');
   const [showMultiMonthRollup, setShowMultiMonthRollup] = useState(true);
 
   useEffect(() => {
-    const info = typeof window !== 'undefined' ? JSON.parse(sessionStorage.getItem('adminInfo') || '{}') : {};
-    if (info?.role) setAdminRole(info.role);
+    try {
+      const info = typeof window !== 'undefined' ? JSON.parse(sessionStorage.getItem('adminInfo') || '{}') : {};
+      if (info?.role) setAdminRole(info.role);
+    } catch {}
   }, []);
 
-  const isAkoura = adminRole === 'Akoura' || adminRole === 'Aura';
+  const isAkoura = adminRole === 'Akoura' || adminRole === 'Aura' || adminRole === 'Partner';
   const isMohsen = adminRole === 'Mohsen';
+  const CONFIRMED_STATUSES = ['approved', 'مؤكد', 'مؤكد/دخول', 'مغادر/تنظيف', 'مغادر/تم'];
+  const isApprovedExpenseRecord = (e: any) => {
+    if (!e) return false;
+    const st = String(e.status || '').trim();
+    if (st === 'REJECTED' || st === 'مرفوض' || st.includes('مرفوض') || st.includes('ملغ')) return false;
+    if (st.includes('تم الموافقة') || st === 'APPROVED') return true;
+    if (e.approved_by && String(e.approved_by).trim() !== '') return true;
+    return false;
+  };
 
   // Robust Date Parser supporting YYYY-MM-DD, DD-MM-YYYY, DD/MM/YYYY, ISO strings
   const parseDateYearMonth = (dateStr: any): { year: number; month: number } | null => {
@@ -74,7 +85,7 @@ export default function FinancialSummaryTab({
   useEffect(() => {
     const loadExpenses = async () => {
       try {
-        const data = await getDbExpenses();
+        const data = await getDbExpenses(true);
         setExpenses(data || []);
       } catch (error) {
         console.error('Error loading expenses in summary:', error);
@@ -94,7 +105,7 @@ export default function FinancialSummaryTab({
       // Month bookings
       const mBookings = bookings.filter((b: any) => {
         if (b.status === 'deleted') return false;
-        if (b.status !== 'approved' && b.status !== 'مؤكد') return false;
+        if (!CONFIRMED_STATUSES.includes(b.status)) return false;
         const parsed = parseDateYearMonth(b.checkIn);
         if (!parsed) return false;
         if (parsed.month !== m || parsed.year !== activeYear) return false;
@@ -117,7 +128,7 @@ export default function FinancialSummaryTab({
         if (parsed.month !== m || parsed.year !== activeYear) return false;
 
         if (isAkoura) {
-          return e.branch === 3 || e.branch === '3' || String(e.unitId || '').startsWith('p-s');
+          return Number(e.branch) === 3 || String(e.unitId || '').startsWith('p-s');
         }
         if (isMohsen) {
           const b = parseInt(e.branch) || 12;
@@ -126,15 +137,8 @@ export default function FinancialSummaryTab({
         return true;
       });
 
-      const isApprovedExpense = (e: any) => {
-        if (!e) return false;
-        if (e.status && (e.status.includes('تم الموافقة') || e.status === 'APPROVED')) return true;
-        if (e.approved_by && e.approved_by !== '') return true;
-        return false;
-      };
-
-      const rev = mBookings.reduce((acc, b) => acc + (parseFloat(b.totalAmount || 0) - parseFloat(b.commission || 0)), 0);
-      const exp = mExpenses.reduce((acc, e) => isApprovedExpense(e) ? acc + parseFloat(e.amount || 0) : acc, 0);
+      const rev = mBookings.reduce((acc, b) => acc + (Number(b.totalAmount) || 0) - (Number(b.commission) || 0), 0);
+      const exp = mExpenses.reduce((acc, e) => isApprovedExpenseRecord(e) ? acc + (Number(e.amount) || 0) : acc, 0);
       const profit = rev - exp;
 
       result.push({
@@ -151,16 +155,17 @@ export default function FinancialSummaryTab({
     return result;
   }, [bookings, expenses, units, selectedYear, isAkoura, isMohsen]);
 
-  // Filter bookings: only approved, matching month/year
+  // Filter bookings: only confirmed, matching month/year
   const filteredBookings = useMemo(() => {
-    if (selectedMonth === -1 || selectedYear === -1) return [];
+    const activeYear = selectedYear !== -1 ? selectedYear : new Date().getFullYear();
     return bookings.filter((b: any) => {
       if (b.status === 'deleted') return false;
-      if (b.status !== 'approved' && b.status !== 'مؤكد') return false;
+      if (!CONFIRMED_STATUSES.includes(b.status)) return false;
 
       const parsed = parseDateYearMonth(b.checkIn);
       if (!parsed) return false;
-      if (parsed.month !== selectedMonth || parsed.year !== selectedYear) return false;
+      if (parsed.year !== activeYear) return false;
+      if (selectedMonth !== -1 && parsed.month !== selectedMonth) return false;
 
       const u = units.find((unit: any) => unit.id === b.apartmentId);
       if (isAkoura) {
@@ -175,15 +180,16 @@ export default function FinancialSummaryTab({
 
   // Filter expenses by selected month/year
   const filteredExpenses = useMemo(() => {
-    if (selectedMonth === -1 || selectedYear === -1) return [];
+    const activeYear = selectedYear !== -1 ? selectedYear : new Date().getFullYear();
     return expenses.filter((e: any) => {
       if (!e.date) return false;
       const parsed = parseDateYearMonth(e.date);
       if (!parsed) return false;
-      if (parsed.month !== selectedMonth || parsed.year !== selectedYear) return false;
+      if (parsed.year !== activeYear) return false;
+      if (selectedMonth !== -1 && parsed.month !== selectedMonth) return false;
 
       if (isAkoura) {
-        return e.branch === 3 || e.branch === '3' || String(e.unitId || '').startsWith('p-s');
+        return Number(e.branch) === 3 || String(e.unitId || '').startsWith('p-s');
       }
       if (isMohsen) {
         const b = parseInt(e.branch) || 12;
@@ -198,7 +204,8 @@ export default function FinancialSummaryTab({
     const entityBookings = filteredBookings.filter((b: any) => {
       const u = units.find((unit: any) => unit.id === b.apartmentId);
       if (entityKey === 'mazar12') {
-        return u?.type === 'studio' && (u?.branch === 1 || u?.branch === 2 || u?.branch === 12 || !u?.branch);
+        const isStudioId = String(b.apartmentId || '').startsWith('b1-s') || String(b.apartmentId || '').startsWith('b2-s');
+        return isStudioId || (u?.type === 'studio' && (u?.branch === 1 || u?.branch === 2 || u?.branch === 12 || !u?.branch));
       }
       if (entityKey === 'mazar3') {
         return u?.branch === 3 || String(b.apartmentId).startsWith('p-s');
@@ -208,11 +215,10 @@ export default function FinancialSummaryTab({
 
     const entityExpensesList = filteredExpenses.filter((e: any) => {
       const b = parseInt(e.branch) || 12;
+      const isM3 = b === 3 || String(e.unitId || '').startsWith('p-s');
+      if (entityKey === 'mazar3') return isM3;
       if (entityKey === 'mazar12') {
-        return b === 1 || b === 2 || b === 12 || !e.branch;
-      }
-      if (entityKey === 'mazar3') {
-        return b === 3;
+        return !isM3 && (b === 1 || b === 2 || b === 12 || !e.branch);
       }
       if (entityKey === 'apt-1') return b === 4;
       if (entityKey === 'apt-2') return b === 5;
@@ -221,13 +227,12 @@ export default function FinancialSummaryTab({
     });
 
     const revenue = entityBookings.reduce(
-      (acc, b) => acc + (parseFloat(b.totalAmount || 0) - parseFloat(b.commission || 0)),
+      (acc, b) => acc + ((Number(b.totalAmount) || 0) - (Number(b.commission) || 0)),
       0
     );
 
     const expensesAmount = entityExpensesList.reduce((acc, e) => {
-      const isApproved = e && ((e.status && (e.status.includes('تم الموافقة') || e.status === 'APPROVED')) || (e.approved_by && e.approved_by !== ''));
-      return isApproved ? acc + parseFloat(e.amount || 0) : acc;
+      return isApprovedExpenseRecord(e) ? acc + (Number(e.amount) || 0) : acc;
     }, 0);
 
     return {

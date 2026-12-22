@@ -89,36 +89,56 @@ interface CacheEntry<T> {
 
 let cachedBookings: CacheEntry<any[]> | null = null;
 let inFlightBookingsPromise: Promise<any[]> | null = null;
-const BOOKINGS_CACHE_TTL_MS = 6000; // 6 seconds
+let bookingsCacheEpoch = 0;
+const BOOKINGS_CACHE_TTL_MS = 3000; // 3 seconds
 
 export async function invalidateBookingsCache() {
+  bookingsCacheEpoch++;
   cachedBookings = null;
+  inFlightBookingsPromise = null;
 }
 
 // --- BOOKINGS ---
 
 export async function getFreshDbBookings(nonce?: string, forceFresh?: boolean): Promise<any[]> {
+  const shouldForceFresh = Boolean(forceFresh || nonce);
   const now = Date.now();
-  if (!forceFresh && cachedBookings && (now - cachedBookings.timestamp < BOOKINGS_CACHE_TTL_MS)) {
+  if (!shouldForceFresh && cachedBookings && (now - cachedBookings.timestamp < BOOKINGS_CACHE_TTL_MS)) {
     return cachedBookings.data;
   }
 
-  if (inFlightBookingsPromise) {
+  if (!shouldForceFresh && inFlightBookingsPromise) {
     return await inFlightBookingsPromise;
   }
 
-  inFlightBookingsPromise = (async () => {
+  const requestEpoch = bookingsCacheEpoch;
+  let fetchPromise: Promise<any[]> | null = null;
+  fetchPromise = (async () => {
     try {
       const supabase = getSupabaseServerClient();
       if (!supabase) return cachedBookings?.data || [];
 
-      // Fast parallel fetch of all booking records without sequential blocking
+      // Fast parallel fetch of first 2,000 booking records, then paginate if more exist
       const [p1, p2] = await Promise.all([
         supabase.from('bookings').select('*').order('timestamp', { ascending: false }).range(0, 999),
         supabase.from('bookings').select('*').order('timestamp', { ascending: false }).range(1000, 1999)
       ]);
 
       const data = [...(p1.data || []), ...(p2.data || [])];
+      if ((p2.data || []).length === 1000) {
+        let offset = 2000;
+        while (offset < 20000) {
+          const { data: extra } = await supabase
+            .from('bookings')
+            .select('*')
+            .order('timestamp', { ascending: false })
+            .range(offset, offset + 999);
+          if (!extra || extra.length === 0) break;
+          data.push(...extra);
+          if (extra.length < 1000) break;
+          offset += 1000;
+        }
+      }
 
   const detectPaymentStatus = (b: any) => {
     const noteStr = String(b.notes || '').trim().toLowerCase();
@@ -350,20 +370,29 @@ export async function getFreshDbBookings(nonce?: string, forceFresh?: boolean): 
             .replace(/^[\s|+,.\-]+|[\s|+,.\-]+$/g, '')
             .trim();
         })(),
-        source: b.source || (String(b.payment_info || '').includes('[طلب') ? 'website' : 'manual'),
-        isWebsiteBooking: b.is_website_booking ?? (String(b.payment_info || '').includes('[طلب') || b.status === 'جديد' || b.status === 'pending'),
+        source: b.source || ((String(b.payment_info || '').includes('[طلب') || String(b.notes || '').includes('[طلب') || String(b.notes || '').includes('حجز مباشر')) ? 'website' : 'manual'),
+        isWebsiteBooking: b.is_website_booking ?? (String(b.payment_info || '').includes('[طلب') || String(b.notes || '').includes('[طلب') || String(b.notes || '').includes('حجز مباشر') || b.status === 'جديد' || b.status === 'pending'),
         timestamp: b.timestamp,
       };
     });
 
-      cachedBookings = { data: mapped, timestamp: Date.now() };
+      // Only update cache if no mutation invalidated it while this fetch was in flight
+      if (requestEpoch === bookingsCacheEpoch) {
+        cachedBookings = { data: mapped, timestamp: Date.now() };
+      }
       return mapped;
     } finally {
-      inFlightBookingsPromise = null;
+      if (inFlightBookingsPromise === fetchPromise) {
+        inFlightBookingsPromise = null;
+      }
     }
   })();
 
-  return await inFlightBookingsPromise;
+  if (!shouldForceFresh) {
+    inFlightBookingsPromise = fetchPromise;
+  }
+
+  return await fetchPromise;
 }
 
 export async function saveDbBooking(booking: any) {
@@ -420,13 +449,16 @@ export async function saveDbBooking(booking: any) {
         .trim();
     })();
 
+    const normalizedCheckIn = normalizeDateString(newBookingWithId.checkIn);
+    const normalizedCheckOut = normalizeDateString(newBookingWithId.checkOut);
+
     // Build insert object using ONLY verified existing schema columns in Supabase
     const insertData: any = {
       id: newBookingWithId.id,
-      name: newBookingWithId.name,
-      phone: newBookingWithId.phone,
-      check_in: newBookingWithId.checkIn,
-      check_out: newBookingWithId.checkOut,
+      name: String(newBookingWithId.name || '').trim(),
+      phone: newBookingWithId.phone !== undefined && newBookingWithId.phone !== null ? String(newBookingWithId.phone) : '',
+      check_in: normalizedCheckIn,
+      check_out: normalizedCheckOut,
       apartment_id: newBookingWithId.apartmentId ?? null,
       studio: newBookingWithId.studio ?? null,
       status: newBookingWithId.status,
@@ -477,9 +509,9 @@ export async function saveDbBooking(booking: any) {
     revalidatePath('/admin/dashboard/reports');
     revalidatePath('/admin/dashboard/treasury');
     revalidatePath('/admin/dashboard');
-    invalidateBookingsCache();
+    await invalidateBookingsCache();
     const freshData = await getFreshDbBookings(Date.now().toString(), true);
-    return { success: true, data: freshData };
+    return { success: true, id: newBookingWithId.id, data: freshData };
   } catch (error: any) {
     console.error('Error saving booking:', error);
     return { success: false, error: error.message || 'Unknown error' };
@@ -672,10 +704,13 @@ export async function deleteDbBookingsByPhone(phone: string) {
 
 let cachedUnits: CacheEntry<any[]> | null = null;
 let inFlightUnitsPromise: Promise<any[]> | null = null;
+let unitsCacheEpoch = 0;
 const UNITS_CACHE_TTL_MS = 30000; // 30 seconds
 
 export async function invalidateUnitsCache() {
+  unitsCacheEpoch++;
   cachedUnits = null;
+  inFlightUnitsPromise = null;
 }
 
 export async function getDbUnits(forceFresh?: boolean) {
@@ -684,11 +719,13 @@ export async function getDbUnits(forceFresh?: boolean) {
     return cachedUnits.data;
   }
 
-  if (inFlightUnitsPromise) {
+  if (!forceFresh && inFlightUnitsPromise) {
     return await inFlightUnitsPromise;
   }
 
-  inFlightUnitsPromise = (async () => {
+  const requestEpoch = unitsCacheEpoch;
+  let fetchPromise: Promise<any[]> | null = null;
+  fetchPromise = (async () => {
     try {
       const supabase = getSupabaseServerClient();
       if (!supabase) return cachedUnits?.data || [];
@@ -715,14 +752,22 @@ export async function getDbUnits(forceFresh?: boolean) {
         price: u.price,
       }));
 
-      cachedUnits = { data: mapped, timestamp: Date.now() };
+      if (requestEpoch === unitsCacheEpoch) {
+        cachedUnits = { data: mapped, timestamp: Date.now() };
+      }
       return mapped;
     } finally {
-      inFlightUnitsPromise = null;
+      if (inFlightUnitsPromise === fetchPromise) {
+        inFlightUnitsPromise = null;
+      }
     }
   })();
 
-  return await inFlightUnitsPromise;
+  if (!forceFresh) {
+    inFlightUnitsPromise = fetchPromise;
+  }
+
+  return await fetchPromise;
 }
 
 export async function updateDbUnitDetails(id: string, updates: any) {
@@ -1354,10 +1399,13 @@ export async function deleteDbVacation(id: string) {
 
 let cachedExpenses: CacheEntry<any[]> | null = null;
 let inFlightExpensesPromise: Promise<any[]> | null = null;
-const EXPENSES_CACHE_TTL_MS = 6000; // 6 seconds
+let expensesCacheEpoch = 0;
+const EXPENSES_CACHE_TTL_MS = 3000; // 3 seconds
 
 export async function invalidateExpensesCache() {
+  expensesCacheEpoch++;
   cachedExpenses = null;
+  inFlightExpensesPromise = null;
 }
 
 export async function getDbExpenses(forceFresh?: boolean) {
@@ -1366,23 +1414,35 @@ export async function getDbExpenses(forceFresh?: boolean) {
     return cachedExpenses.data;
   }
 
-  if (inFlightExpensesPromise) {
+  if (!forceFresh && inFlightExpensesPromise) {
     return await inFlightExpensesPromise;
   }
 
-  inFlightExpensesPromise = (async () => {
+  const requestEpoch = expensesCacheEpoch;
+  let fetchPromise: Promise<any[]> | null = null;
+  fetchPromise = (async () => {
     try {
       const supabase = getSupabaseServerClient();
       if (!supabase) return cachedExpenses?.data || [];
 
-      const { data, error } = await supabase
-        .from('expenses')
-        .select('*')
-        .order('date', { ascending: false });
+      const data: any[] = [];
+      let offset = 0;
+      while (offset < 20000) {
+        const { data: chunk, error } = await supabase
+          .from('expenses')
+          .select('*')
+          .order('date', { ascending: false })
+          .range(offset, offset + 999);
 
-      if (error) {
-        console.error('Error fetching expenses:', error);
-        return cachedExpenses?.data || [];
+        if (error) {
+          console.error('Error fetching expenses:', error);
+          if (offset === 0) return cachedExpenses?.data || [];
+          break;
+        }
+        if (!chunk || chunk.length === 0) break;
+        data.push(...chunk);
+        if (chunk.length < 1000) break;
+        offset += 1000;
       }
 
       const mapped = (data || []).map((exp: any) => {
@@ -1475,14 +1535,22 @@ export async function getDbExpenses(forceFresh?: boolean) {
     };
   });
 
-      cachedExpenses = { data: mapped, timestamp: Date.now() };
+      if (requestEpoch === expensesCacheEpoch) {
+        cachedExpenses = { data: mapped, timestamp: Date.now() };
+      }
       return mapped;
     } finally {
-      inFlightExpensesPromise = null;
+      if (inFlightExpensesPromise === fetchPromise) {
+        inFlightExpensesPromise = null;
+      }
     }
   })();
 
-  return await inFlightExpensesPromise;
+  if (!forceFresh) {
+    inFlightExpensesPromise = fetchPromise;
+  }
+
+  return await fetchPromise;
 }
 
 export async function saveDbExpense(expense: any) {
@@ -1707,10 +1775,13 @@ function isTableMissingError(error: any) {
 
 let cachedTransfers: CacheEntry<any[]> | null = null;
 let inFlightTransfersPromise: Promise<any[]> | null = null;
-const TRANSFERS_CACHE_TTL_MS = 6000; // 6 seconds
+let transfersCacheEpoch = 0;
+const TRANSFERS_CACHE_TTL_MS = 3000; // 3 seconds
 
 export async function invalidateTransfersCache() {
+  transfersCacheEpoch++;
   cachedTransfers = null;
+  inFlightTransfersPromise = null;
 }
 
 export async function getDbTreasuryTransfers(forceFresh?: boolean) {
@@ -1719,27 +1790,39 @@ export async function getDbTreasuryTransfers(forceFresh?: boolean) {
     return cachedTransfers.data;
   }
 
-  if (inFlightTransfersPromise) {
+  if (!forceFresh && inFlightTransfersPromise) {
     return await inFlightTransfersPromise;
   }
 
-  inFlightTransfersPromise = (async () => {
+  const requestEpoch = transfersCacheEpoch;
+  let fetchPromise: Promise<any[]> | null = null;
+  fetchPromise = (async () => {
     try {
       const supabase = getSupabaseServerClient();
       if (!supabase) return cachedTransfers?.data || [];
 
-      const { data, error } = await supabase
-        .from('treasury_transfers')
-        .select('*')
-        .order('transfer_date', { ascending: false })
-        .order('created_at', { ascending: false });
+      const data: any[] = [];
+      let offset = 0;
+      while (offset < 20000) {
+        const { data: chunk, error } = await supabase
+          .from('treasury_transfers')
+          .select('*')
+          .order('transfer_date', { ascending: false })
+          .order('created_at', { ascending: false })
+          .range(offset, offset + 999);
 
-      if (error) {
-        if (isTableMissingError(error)) {
-          console.warn('⚠️ Treasury table is not yet present in Supabase. Returning empty transfer list.');
-          return [];
+        if (error) {
+          if (isTableMissingError(error)) {
+            console.warn('⚠️ Treasury table is not yet present in Supabase. Returning empty transfer list.');
+            return [];
+          }
+          if (offset === 0) return cachedTransfers?.data || [];
+          break;
         }
-        return cachedTransfers?.data || [];
+        if (!chunk || chunk.length === 0) break;
+        data.push(...chunk);
+        if (chunk.length < 1000) break;
+        offset += 1000;
       }
 
       const mapped = (data || []).map((t: any) => {
@@ -1914,14 +1997,22 @@ export async function getDbTreasuryTransfers(forceFresh?: boolean) {
     };
   });
 
-      cachedTransfers = { data: mapped, timestamp: Date.now() };
+      if (requestEpoch === transfersCacheEpoch) {
+        cachedTransfers = { data: mapped, timestamp: Date.now() };
+      }
       return mapped;
     } finally {
-      inFlightTransfersPromise = null;
+      if (inFlightTransfersPromise === fetchPromise) {
+        inFlightTransfersPromise = null;
+      }
     }
   })();
 
-  return await inFlightTransfersPromise;
+  if (!forceFresh) {
+    inFlightTransfersPromise = fetchPromise;
+  }
+
+  return await fetchPromise;
 }
 
 export async function saveDbTreasuryTransfer(transfer: any) {

@@ -152,7 +152,7 @@ export const getPublicUnitsWithAvailability = async () => {
 
 export const getBookings = async (nonce?: string) => {
   try {
-    const dbBookings = await getFreshDbBookings(nonce);
+    const dbBookings = await getFreshDbBookings(nonce, true);
     const localBookings = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('local_bookings') || '[]') : [];
     
     // Combine: Filter out nulls/no-id
@@ -197,15 +197,10 @@ export const saveBooking = async (booking: any) => {
   try {
     const result = await saveDbBooking(booking);
     
-    // Cleanup: If DB save succeeded, remove any local backup to avoid shadowing
-    if (typeof window !== 'undefined' && result.success) {
-       // Since we don't have the specific ID easily here anymore without searching the data, 
-       // and since saveDbBooking now returns the fresh list, we can just clear any local bookings 
-       // that might have been added during offline mode or just rely on the fresh data.
-       // For now, let's just return the result data.
-       return result.data;
+    if (!result || !result.success) {
+      throw new Error(result?.error || 'Failed to save booking to database');
     }
-    
+
     return result.data;
   } catch (e) {
     console.warn('Database save failed, falling back to LocalStorage:', e);

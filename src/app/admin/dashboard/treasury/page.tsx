@@ -153,8 +153,8 @@ const parsePaymentSplitsFromString = (raw: string, fallbackTotal: number = 0): A
   if (!raw || !raw.trim()) {
     return [{ method: 'كاش', amount: fallbackTotal > 0 ? fallbackTotal : '' }];
   }
-  const clean = raw.trim();
-  const parts = clean.split(/[|+\n،,]+/).map(p => p.trim()).filter(Boolean);
+  const clean = raw.trim().replace(/(\d),(\d{3})\b/g, '$1$2');
+  const parts = clean.split(/[|+\n،]+/).map(p => p.trim()).filter(Boolean);
   const parsed: Array<{ method: string; amount: number | string }> = [];
 
   for (const part of parts) {
@@ -533,12 +533,12 @@ export default function TreasuryPage() {
         approved_by: newApprovedBy,
         status: newStatus,
       });
-      const freshData = await getDbTreasuryTransfers();
+      const freshData = await getDbTreasuryTransfers(true);
       setTransfers(freshData || []);
     } catch (error: any) {
       console.error('Error toggling transfer approval:', error);
       alert('حدث خطأ أثناء تحديث حالة الاعتماد: ' + (error.message || 'خطأ غير معروف'));
-      const freshData = await getDbTreasuryTransfers();
+      const freshData = await getDbTreasuryTransfers(true);
       setTransfers(freshData || []);
     } finally {
       setTogglingTransferId(null);
@@ -565,23 +565,19 @@ export default function TreasuryPage() {
   const loadData = async (silent = false) => {
     if (!silent) setIsLoading(true);
     try {
-      const transferData = await getDbTreasuryTransfers();
-      setTransfers(transferData || []);
-    } catch (e) {
-      console.error('Treasury transfers load error:', e);
-    } finally {
-      if (!silent) setIsLoading(false);
-    }
-
-    try {
-      const [bookingData, expenseData] = await Promise.all([
+      const [transferData, bookingData, expenseData] = await Promise.all([
+        getDbTreasuryTransfers(true),
         getFreshDbBookings(Date.now().toString(), true),
-        getDbExpenses(),
+        getDbExpenses(true),
       ]);
+      setTransfers(transferData || []);
       setBookings(bookingData || []);
       setExpenses(expenseData || []);
     } catch (e) {
-      console.error('Bookings/expenses load error:', e);
+      console.error('Treasury data load error:', e);
+      setError('فشل تحميل بيانات الخزنة. تأكد من الاتصال وحاول مرة أخرى.');
+    } finally {
+      if (!silent) setIsLoading(false);
     }
   };
 
@@ -1115,7 +1111,8 @@ export default function TreasuryPage() {
       return;
     }
     const target = transfers.find(t => t.id === id);
-    if (target && isTransferApproved(target)) {
+    const isWithdrawTarget = target && (target.type === 'withdrawal' || (target.notes || '').includes('[نوع: سحب') || (target.handed_by || '').includes('[نوع: سحب'));
+    if (target && isTransferApproved(target) && !isWithdrawTarget) {
       alert('لا يمكن حذف هذه الحركة لأنها معتمدة رسمياً ومقفلة ضد الحذف. لإجراء حذف، يجب أولاً إلغاء الاعتماد بواسطة مؤمن أو مدحت.');
       return;
     }
@@ -1176,10 +1173,13 @@ export default function TreasuryPage() {
     setError('');
     try {
       const total = Number(booking.totalAmount || 0);
+      const commission = Number(booking.commission || 0);
+      const targetAmount = commission > 0 ? Math.max(0, total - commission) : total;
       const cleanNotes = (booking.notes || '').replace(/\[مدفوع:[^\]]+\]/g, '').replace(/\[متبقي:[^\]]+\]/g, '').replace(/\[حساب خالص\]/g, '').trim();
 
       await updateDbBookingStatus(booking.id, {
-        paidAmount: total,
+        paidAmount: targetAmount,
+        remainingAmount: 0,
         paymentStatus: 'خالص',
         paymentInfo: 'خالص',
         notes: cleanNotes,
@@ -1216,7 +1216,9 @@ export default function TreasuryPage() {
   const handleAddEditSplit = () => {
     const currentTotal = editSplits.reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
     const bookingTotal = Number(editingBooking?.totalAmount || 0);
-    const remaining = Math.max(0, bookingTotal - currentTotal);
+    const bookingComm = Number(editingBooking?.commission || 0);
+    const netTarget = bookingComm > 0 ? Math.max(0, bookingTotal - bookingComm) : bookingTotal;
+    const remaining = Math.max(0, netTarget - currentTotal);
     setEditSplits(prev => [
       ...prev,
       { method: 'فيزا', amount: remaining > 0 ? remaining : '' }
@@ -1242,7 +1244,9 @@ export default function TreasuryPage() {
   const handleFillRemainingEditSplit = () => {
     const currentTotal = editSplits.reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
     const bookingTotal = Number(editingBooking?.totalAmount || 0);
-    const remaining = Math.max(0, bookingTotal - currentTotal);
+    const bookingComm = Number(editingBooking?.commission || 0);
+    const netTarget = bookingComm > 0 ? Math.max(0, bookingTotal - bookingComm) : bookingTotal;
+    const remaining = Math.max(0, netTarget - currentTotal);
     if (remaining > 0) {
       setEditSplits(prev => [
         ...prev,
@@ -1256,12 +1260,14 @@ export default function TreasuryPage() {
     e.preventDefault();
     if (!editingBooking) return;
     const total = Number(editingBooking.totalAmount || 0);
+    const commission = Number(editingBooking.commission || 0);
+    const netTarget = commission > 0 ? Math.max(0, total - commission) : total;
 
     const validSplits = editSplits.filter(s => s.method && s.amount !== '' && !isNaN(Number(s.amount)));
     const totalSplits = validSplits.reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
-    const paid = totalSplits > 0 ? totalSplits : Math.min(total, Math.max(0, parseFloat(editPaidInput) || 0));
-    const remaining = Math.max(0, total - paid);
-    const isClean = remaining === 0;
+    const paid = Math.min(netTarget, Math.max(0, totalSplits));
+    const remaining = Math.max(0, netTarget - paid);
+    const isClean = netTarget > 0 ? remaining === 0 : paid > 0;
 
     const formattedPaymentMethod = validSplits.length > 0
       ? validSplits.map(s => `${s.method}: ${s.amount} ج.م`).join(' | ')

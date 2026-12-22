@@ -223,14 +223,19 @@ export default function StaffManagement() {
     });
   }, [salaries, selectedStaffId, selectedMonth, selectedYear]);
 
-  // Filtered Vacations for Selected Staff and Selected Month/Year
+  // Filtered Vacations for Selected Staff and Selected Month/Year (local date parsing to avoid UTC off-by-one)
   const monthlyStaffVacations = useMemo(() => {
+    const parseLocalDate = (dateStr: string) => {
+      const m = String(dateStr).match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+      if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+      return new Date(dateStr);
+    };
     return vacations.filter(vac => {
       if (!selectedStaffId || vac.staff_id !== selectedStaffId) return false;
       if (!vac.start_date) return false;
 
-      const start = new Date(vac.start_date);
-      const end = vac.end_date ? new Date(vac.end_date) : start;
+      const start = parseLocalDate(vac.start_date);
+      const end = vac.end_date ? parseLocalDate(vac.end_date) : start;
       const monthStart = new Date(selectedYear, selectedMonth - 1, 1);
       const monthEnd = new Date(selectedYear, selectedMonth, 0);
 

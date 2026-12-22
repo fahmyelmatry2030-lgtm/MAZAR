@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState, useCallback } from 'react';
-import { getSystemUnits, updateBookingStatus, getBookings, deleteBooking } from '@/lib/data-init';
+import { getSystemUnits, getBookings, deleteBooking } from '@/lib/data-init';
+import { updateDbBookingStatus } from '@/lib/actions/db';
 import { formatWhatsAppNumber, formatUnitName, formatDateDMY } from '@/lib/utils';
 import { CheckCircle, Trash2, Smartphone } from 'lucide-react';
 import ReceiptImageModal from '@/components/ReceiptImageModal';
@@ -73,12 +74,9 @@ export default function BookingsManagement() {
       ? (JSON.parse(sessionStorage.getItem('adminInfo') || '{}')?.role || adminRole)
       : adminRole;
     
-    if (currentRole === 'Akoura' || currentRole === 'Partner') {
-      // Filter bookings to Mazar 3 units (apartmentId starts with p-s or contains branch 3 IDs)
-      data = data.filter((b: any) => 
-        String(b.apartmentId).startsWith('p-s') || 
-        !b.apartmentId
-      );
+    if (currentRole === 'Akoura' || currentRole === 'Aura' || currentRole === 'Partner') {
+      // Filter bookings strictly to Mazar 3 units (apartmentId starts with p-s)
+      data = data.filter((b: any) => String(b.apartmentId || '').startsWith('p-s'));
     }
     if (currentRole === 'Mohsen') {
       const units = await getSystemUnits();
@@ -121,14 +119,15 @@ export default function BookingsManagement() {
               ? (JSON.parse(sessionStorage.getItem('adminInfo') || '{}')?.role || adminRole)
               : adminRole;
             
-            if (currentRole === 'Akoura' || currentRole === 'Partner') {
+            if (currentRole === 'Akoura' || currentRole === 'Aura' || currentRole === 'Partner') {
               units = units.filter((a: any) => a.branch === 3);
             }
             if (currentRole === 'Mohsen') {
               units = units.filter((a: any) => (a.id?.startsWith('b1-s') || a.id?.startsWith('b2-s')) && (a.branch === 1 || a.branch === 2));
             }
 
-            const approved = allBookings.filter((b: any) => b.status === 'approved' && b.id !== selectedBooking.id);
+            const confirmedStatuses = ['approved', 'مؤكد', 'مؤكد/دخول', 'مغادر/تنظيف', 'مغادر/تم'];
+            const approved = allBookings.filter((b: any) => confirmedStatuses.includes(b.status) && b.id !== selectedBooking.id);
             
             const checkInDate = new Date(selectedBooking.checkIn);
             const checkOutDate = new Date(selectedBooking.checkOut);
@@ -141,7 +140,8 @@ export default function BookingsManagement() {
     
             const free = units.filter((a: any) => a.status === 'متاح' && !String(a.id).startsWith('s-') && !bookedIds.has(a.id));
             setAvailableAptsForBooking(free);
-            setSelectedAptId(selectedBooking.apartmentId || (free.length > 0 ? free[0].id : null));
+            const requestedIsFree = selectedBooking.apartmentId && free.some((u: any) => u.id === selectedBooking.apartmentId);
+            setSelectedAptId(requestedIsFree ? selectedBooking.apartmentId : (free.length > 0 ? free[0].id : null));
         }
     };
     findFreeUnits();
@@ -153,9 +153,9 @@ export default function BookingsManagement() {
       const checkInDate = new Date(selectedBooking.checkIn);
       const checkOutDate = new Date(selectedBooking.checkOut);
       
-      const diffTime = Math.abs(checkOutDate.getTime() - checkInDate.getTime());
-      let diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-      if (diffDays === 0) diffDays = 1;
+      const diffTime = checkOutDate.getTime() - checkInDate.getTime();
+      let diffDays = isNaN(diffTime) || diffTime <= 0 ? 1 : Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+      if (diffDays <= 0) diffDays = 1;
       
       setNumberOfDays(diffDays);
 
@@ -202,7 +202,7 @@ export default function BookingsManagement() {
       const chosenUnit = availableAptsForBooking.find((u: any) => u.id === selectedAptId);
       const studioTitle = chosenUnit?.title?.ar || chosenUnit?.title?.en || selectedBooking.studio || selectedAptId;
 
-      await updateBookingStatus(selectedBooking.id, { 
+      await updateDbBookingStatus(selectedBooking.id, { 
           status: 'approved', 
           apartmentId: selectedAptId, 
           studio: studioTitle,
@@ -214,7 +214,9 @@ export default function BookingsManagement() {
           commission: commission || undefined,
           brokerName: brokerName || undefined,
           bookingManager: shiftLead,
-          notes: bookingNotes || '',
+          notes: bookingNotes
+            ? (bookingNotes.includes('[طلب') ? bookingNotes : `[طلب موقع] ${bookingNotes}`)
+            : (selectedBooking.notes?.includes('[طلب') ? selectedBooking.notes : `[طلب موقع] ${selectedBooking.notes || ''}`).trim(),
       });
       
       if (typeof window !== 'undefined') {
@@ -248,7 +250,7 @@ export default function BookingsManagement() {
     setError(null);
     setIsLoading(true);
     try {
-      await updateBookingStatus(id, { status });
+      await updateDbBookingStatus(id, { status });
       await refreshBookings();
     } catch (err) {
       console.error(err);
@@ -274,6 +276,7 @@ export default function BookingsManagement() {
       b.is_website_booking === true ||
       infoStr.includes('[طلب') ||
       noteStr.includes('[طلب') ||
+      noteStr.includes('حجز مباشر') ||
       b.status === 'جديد' ||
       b.status === 'pending' ||
       b.status === 'رد جديد' ||
@@ -391,12 +394,16 @@ export default function BookingsManagement() {
                       <td className="px-6 py-6">
                         <div className="font-black text-[#2A2723] text-sm mb-1">{booking.name}</div>
                         <div className="flex items-center gap-2">
-                          <button 
-                              onClick={() => openWhatsAppChat(booking)}
-                              className="flex items-center gap-1.5 text-[10px] text-green-600 font-black bg-green-50 px-2.5 py-1.5 rounded-lg border border-green-100 hover:bg-green-600 hover:text-white transition-all shadow-sm"
-                          >
-                              <span className="text-sm">💬</span> {booking.phone}
-                          </button>
+                          {!isModerator ? (
+                            <button 
+                                onClick={() => openWhatsAppChat(booking)}
+                                className="flex items-center gap-1.5 text-[10px] text-green-600 font-black bg-green-50 px-2.5 py-1.5 rounded-lg border border-green-100 hover:bg-green-600 hover:text-white transition-all shadow-sm"
+                            >
+                                <span className="text-sm">💬</span> {booking.phone}
+                            </button>
+                          ) : (
+                            <span className="text-[10px] text-[#7A7061] font-bold">{booking.phone}</span>
+                          )}
                         </div>
                       </td>
                       <td className="px-6 py-6">
@@ -465,14 +472,19 @@ export default function BookingsManagement() {
                         </div>
                       </td>
                       <td className="px-6 py-6">
-                        <span className={`px-4 py-2 rounded-full text-[9px] font-black tracking-widest uppercase shadow-sm ${
-                          booking.status === 'approved' ? 'bg-green-50 text-green-600 border border-green-100' : 
-                          booking.status === 'rejected' ? 'bg-red-50 text-red-600 border border-red-100' : 
-                          'bg-orange-50 text-orange-600 border border-orange-100 animate-pulse'
-                        }`}>
-                          {booking.status === 'approved' ? 'تم القبول' : 
-                           booking.status === 'rejected' ? 'مرفوض' : 'قيد الانتظار'}
-                        </span>
+                        {(() => {
+                          const isConfirmedStatus = ['approved', 'مؤكد', 'مؤكد/دخول', 'مغادر/تنظيف', 'مغادر/تم'].includes(booking.status);
+                          return (
+                            <span className={`px-4 py-2 rounded-full text-[9px] font-black tracking-widest uppercase shadow-sm ${
+                              isConfirmedStatus ? 'bg-green-50 text-green-600 border border-green-100' : 
+                              booking.status === 'rejected' ? 'bg-red-50 text-red-600 border border-red-100' : 
+                              'bg-orange-50 text-orange-600 border border-orange-100 animate-pulse'
+                            }`}>
+                              {isConfirmedStatus ? 'تم القبول' : 
+                               booking.status === 'rejected' ? 'مرفوض' : 'قيد الانتظار'}
+                            </span>
+                          );
+                        })()}
                       </td>
                       <td className="px-8 py-6">
                         <div className="flex justify-end gap-3 transition-opacity">
@@ -744,7 +756,16 @@ export default function BookingsManagement() {
                 تأكيد القبول والتسكين ✅
               </button>
               <button 
-                onClick={() => { setShowApproveModal(false); setSelectedBooking(null); }}
+                onClick={() => {
+                  setShowApproveModal(false);
+                  setSelectedBooking(null);
+                  setPaymentInfo('');
+                  setNationality('');
+                  setIdNumber('');
+                  setCommission(0);
+                  setBrokerName('');
+                  setBookingNotes('');
+                }}
                 className="flex-1 py-6 bg-white border border-[#EAE4D9]/60 text-[#7A7061] font-black rounded-2xl hover:bg-[#FDFBF7] transition-all"
               >
                 إلغاء

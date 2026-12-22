@@ -41,12 +41,13 @@ export default function WhatsAppSettingsPage() {
     }
   }, [router]);
 
-  // Fetch current settings
+  // Fetch current settings (only AFTER authorization succeeds)
   useEffect(() => {
-    if (isAuthorized === false) return;
+    if (isAuthorized !== true) return;
     async function load() {
       try {
         const res = await fetch('/api/admin/whatsapp-settings');
+        if (!res.ok) throw new Error('Failed to load settings');
         const data = await res.json();
         if (data?.settings) {
           const s = data.settings;
@@ -54,9 +55,12 @@ export default function WhatsAppSettingsPage() {
           setInactivityDays(s.inactivityDays ?? 30);
           setDelayBetweenMessagesMs(s.delayBetweenMessagesMs ?? 1500);
           setMessages(Array.isArray(s.messages) && s.messages.length > 0 ? s.messages : DEFAULT_WHATSAPP_SETTINGS.messages);
+        } else {
+          setMessages(DEFAULT_WHATSAPP_SETTINGS.messages);
         }
       } catch (err) {
         console.error('Failed to load whatsapp settings:', err);
+        setMessages(DEFAULT_WHATSAPP_SETTINGS.messages);
       } finally {
         setLoading(false);
       }
@@ -100,7 +104,12 @@ export default function WhatsAppSettingsPage() {
 
     try {
       const validMessages = messages.map(m => m.trim()).filter(m => m.length > 0);
-      const messagesToSave = validMessages.length > 0 ? validMessages : messages;
+      if (validMessages.length === 0) {
+        alert('⚠️ يرجى كتابة رسالة ترحيبية واحدة على الأقل قبل الحفظ.');
+        setSaving(false);
+        return;
+      }
+      const messagesToSave = validMessages;
 
       const res = await fetch('/api/admin/whatsapp-settings', {
         method: 'POST',

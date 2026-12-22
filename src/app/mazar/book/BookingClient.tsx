@@ -296,7 +296,7 @@ export default function BookingPage() {
       dates: `${checkIn} - ${checkOut}`,
       guest: name,
       guestsCount,
-      notes: `حجز مباشر سهل وسريع. عربون ليلة واحدة مطلوب: ${depositRequired} ج.م`
+      notes: `[طلب موقع] حجز مباشر سهل وسريع. عربون ليلة واحدة مطلوب: ${depositRequired} ج.م`
     };
 
     try {

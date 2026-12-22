@@ -95,9 +95,12 @@ export default function ContentManagement() {
   }, [loadData]);
 
   const handleUpdate = (path: string[], value: any) => {
-    const newTranslations = JSON.parse(JSON.stringify(translations));
+    const newTranslations = JSON.parse(JSON.stringify(translations || {}));
     let current = newTranslations;
     for (let i = 0; i < path.length - 1; i++) {
+        if (!current[path[i]] || typeof current[path[i]] !== 'object') {
+            current[path[i]] = {};
+        }
         current = current[path[i]];
     }
     current[path[path.length - 1]] = value;

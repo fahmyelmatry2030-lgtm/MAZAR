@@ -32,14 +32,14 @@ export default function AdminDashboardLayout({ children }: { children: React.Rea
       try {
         notifs = JSON.parse(localStorage.getItem('admin_notifs') || '[]');
         const today = new Date();
-        const tomorrow = new Date(today);
-        tomorrow.setDate(today.getDate() + 1);
-        const tomorrowStr = tomorrow.toISOString().split('T')[0];
+        const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+        const tomorrowStr = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
 
+        const confirmedStatuses = ['approved', 'مؤكد', 'مؤكد/دخول', 'مغادر/تنظيف', 'مغادر/تم'];
         const lastCheck = localStorage.getItem('last_notif_check');
         if (lastCheck !== tomorrowStr) {
-          const checkIns = bookings.filter((b: any) => b.status === 'approved' && b.checkIn === tomorrowStr);
-          const checkOuts = bookings.filter((b: any) => b.status === 'approved' && b.checkOut === tomorrowStr);
+          const checkIns = bookings.filter((b: any) => confirmedStatuses.includes(b.status) && b.checkIn === tomorrowStr);
+          const checkOuts = bookings.filter((b: any) => confirmedStatuses.includes(b.status) && b.checkOut === tomorrowStr);
 
           if (checkIns.length > 0) {
             notifs.unshift({ id: Date.now(), msg: `🔔 تنبيه: غداً يوجد ${checkIns.length} عملية وصول (Check-in).`, read: false });
@@ -55,7 +55,17 @@ export default function AdminDashboardLayout({ children }: { children: React.Rea
       }
     }
 
-    const pendingCount = bookings.filter((b: any) => b.status === 'رد جديد' || b.status === 'pending').length;
+    const pendingStatuses = ['جديد', 'رد جديد', 'pending', 'قيد المراجعة'];
+    let roleFilteredBookings = bookings;
+    if (typeof window !== 'undefined') {
+      try {
+        const info = JSON.parse(sessionStorage.getItem('adminInfo') || '{}');
+        if (['Akoura', 'Aura', 'Partner'].includes(info?.role)) {
+          roleFilteredBookings = bookings.filter((b: any) => String(b.apartmentId || '').startsWith('p-s'));
+        }
+      } catch {}
+    }
+    const pendingCount = roleFilteredBookings.filter((b: any) => pendingStatuses.includes(b.status)).length;
     setPendingBookingsCount(pendingCount);
     setUnreadNotifs(notifs.filter((n: any) => !n.read).length);
     setNotifications(notifs);
@@ -72,41 +82,49 @@ export default function AdminDashboardLayout({ children }: { children: React.Rea
     setSentMessages(sent);
   }, []);
 
-  const [adminRole, setAdminRole] = useState('Super Admin');
+  const [adminRole, setAdminRole] = useState('');
   const [adminName, setAdminName] = useState('مدير النظام');
   const [adminUsername, setAdminUsername] = useState('');
 
   // 1. Route authorization check (runs when pathname changes)
   useEffect(() => {
     const auth = sessionStorage.getItem('isAdmin');
-    const info = JSON.parse(sessionStorage.getItem('adminInfo') || '{}');
+    let info: any = {};
+    try {
+      info = JSON.parse(sessionStorage.getItem('adminInfo') || '{}');
+    } catch {
+      info = {};
+    }
     if (info?.role) setAdminRole(info.role);
     if (info?.name) setAdminName(info.name);
     if (info?.username) setAdminUsername(info.username);
 
     if (!auth && pathname !== '/admin/login') {
+      setIsAuthorized(false);
       router.push('/admin/login');
       return;
     }
 
     if (auth) {
-      const isBookingsAdmin = info?.role === 'مدير الحجوزات';
-      const isUnitsAdmin = info?.role === 'مدير الوحدات';
-      const isAkoura = info?.role === 'Akoura' || info?.role === 'Aura';
-      const isAdmin = info?.role === 'Admin';
-      const isModerator = info?.role === 'Moderator';
-      const isMohsen = info?.role === 'Mohsen';
+      const role = info?.role || '';
+      const isBookingsAdmin = role === 'مدير الحجوزات';
+      const isUnitsAdmin = role === 'مدير الوحدات';
+      const isAkoura = role === 'Akoura' || role === 'Aura' || role === 'Partner';
+      const isAdmin = role === 'Admin';
+      const isModerator = role === 'Moderator';
+      const isMohsen = role === 'Mohsen';
       const isMedhatOrMoamen = ['medhat', 'mo2men'].includes((info?.username || '').toLowerCase()) || ['مدحت', 'مؤمن'].some(n => (info?.name || '').includes(n));
 
       if (pathname === '/admin/dashboard/whatsapp' && !isMedhatOrMoamen) {
+        setIsAuthorized(false);
         router.push('/admin/dashboard');
         return;
       }
 
-      const restrictedForBookings = ['/admin/dashboard/units', '/admin/dashboard/reports', '/admin/dashboard/admins'];
-      const restrictedForUnits = ['/admin/dashboard/bookings', '/admin/dashboard/reports', '/admin/dashboard/admins'];
+      const bookingsAllowed = ['/admin/dashboard', '/admin/dashboard/bookings'];
+      const unitsAllowed = ['/admin/dashboard', '/admin/dashboard/units'];
       const restrictedForAdmin = ['/admin/dashboard/finance'];
-      const moderatorAllowed = ['/admin/dashboard', '/admin/dashboard/bookings', '/admin/dashboard/units', '/admin/dashboard/custody'];
+      const moderatorAllowed = ['/admin/dashboard', '/admin/dashboard/bookings', '/admin/dashboard/units', '/admin/dashboard/custody', '/admin/dashboard/tasks'];
       const mohsenAllowed = ['/admin/dashboard', '/admin/dashboard/finance', '/admin/dashboard/reports'];
       const restrictedForAkoura = [
         '/admin/dashboard/units',
@@ -114,35 +132,43 @@ export default function AdminDashboardLayout({ children }: { children: React.Rea
         '/admin/dashboard/hr/salaries',
         '/admin/dashboard/hr/vacations',
         '/admin/dashboard/content',
-        '/admin/dashboard/admins'
+        '/admin/dashboard/admins',
+        '/admin/dashboard/treasury',
+        '/admin/dashboard/tasks',
       ];
 
-      if (isBookingsAdmin && restrictedForBookings.includes(pathname)) {
+      if (isBookingsAdmin && !bookingsAllowed.includes(pathname)) {
+        setIsAuthorized(false);
         router.push('/admin/dashboard/bookings');
         return;
       }
 
-      if (isUnitsAdmin && restrictedForUnits.includes(pathname)) {
+      if (isUnitsAdmin && !unitsAllowed.includes(pathname)) {
+        setIsAuthorized(false);
         router.push('/admin/dashboard/units');
         return;
       }
 
       if (isAkoura && restrictedForAkoura.includes(pathname)) {
+        setIsAuthorized(false);
         router.push('/admin/dashboard');
         return;
       }
 
       if (isAdmin && restrictedForAdmin.includes(pathname)) {
+        setIsAuthorized(false);
         router.push('/admin/dashboard');
         return;
       }
 
       if (isModerator && !moderatorAllowed.includes(pathname)) {
+        setIsAuthorized(false);
         router.push('/admin/dashboard/bookings');
         return;
       }
 
       if (isMohsen && !mohsenAllowed.includes(pathname)) {
+        setIsAuthorized(false);
         router.push('/admin/dashboard');
         return;
       }
@@ -183,6 +209,13 @@ export default function AdminDashboardLayout({ children }: { children: React.Rea
             loadData();
           }
         )
+        .on(
+          'postgres_changes',
+          { event: 'DELETE', schema: 'public', table: 'bookings' },
+          () => {
+            loadData();
+          }
+        )
         .subscribe();
     } else {
       const interval = setInterval(loadData, 30000);
@@ -190,7 +223,7 @@ export default function AdminDashboardLayout({ children }: { children: React.Rea
     }
 
     return () => {
-      if (channel) channel.unsubscribe();
+      if (channel && supabase) supabase.removeChannel(channel);
     };
   }, [isAuthorized, loadData]);
 
@@ -326,6 +359,7 @@ export default function AdminDashboardLayout({ children }: { children: React.Rea
           <button
             onClick={() => {
               sessionStorage.removeItem('isAdmin');
+              sessionStorage.removeItem('adminInfo');
               router.push('/admin/login');
             }}
             className="flex items-center gap-4 text-[#7A7061] hover:text-[#E63946] transition-colors font-black text-sm w-full outline-none px-6 mt-4"
@@ -382,7 +416,17 @@ export default function AdminDashboardLayout({ children }: { children: React.Rea
 
           <div className="relative">
             <button
-              onClick={() => { setShowNotifs(!showNotifs); setShowSent(false); }}
+              onClick={() => {
+                const nextOpen = !showNotifs;
+                setShowNotifs(nextOpen);
+                setShowSent(false);
+                if (nextOpen && unreadNotifs > 0) {
+                  const marked = notifications.map((n: any) => ({ ...n, read: true }));
+                  setNotifications(marked);
+                  setUnreadNotifs(0);
+                  try { localStorage.setItem('admin_notifs', JSON.stringify(marked)); } catch {}
+                }
+              }}
               className={`p-3 rounded-xl transition-all relative ${showNotifs ? 'bg-[#2A2723] text-white' : 'bg-[#FDFBF7] text-[#7A7061] hover:text-[#2A2723] border border-[#EAE4D9]'}`}
               title="التنبيهات"
             >

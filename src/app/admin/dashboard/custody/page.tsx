@@ -175,27 +175,21 @@ export default function CustodyPage() {
     }
   }, []);
 
-  // Fetch Custody Data from API
+  // Fetch Custody Data from API (server is source of truth; never resurrect deleted items from stale localStorage)
   const fetchCustodyData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const res = await fetch('/api/custody');
+      const res = await fetch('/api/custody', { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
         if (data && data.sections) {
           const formatted = formatStoreData(data);
+          setStore(formatted);
           if (typeof window !== 'undefined') {
             try {
-              const backupRaw = localStorage.getItem('mazar_custody_backup');
-              if (backupRaw) {
-                const backupStore = JSON.parse(backupRaw);
-                const merged = mergeBackupStore(formatted, backupStore);
-                setStore(merged);
-                return;
-              }
+              localStorage.setItem('mazar_custody_backup', JSON.stringify(formatted));
             } catch (e) {}
           }
-          setStore(formatted);
         }
       }
     } catch (e) {
@@ -209,14 +203,13 @@ export default function CustodyPage() {
     fetchCustodyData();
   }, [fetchCustodyData]);
 
-  // Save Store to Server and Backup Locally
+  // Save Store to Server first, then update local backup only on success
   const saveStore = async (updatedStore: CustodyDataStore, msg = 'تم حفظ التعديلات بنجاح') => {
-    setIsSaving(true);
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem('mazar_custody_backup', JSON.stringify(updatedStore));
-      } catch (e) {}
+    if (isReadOnly) {
+      alert('عفواً، صلاحياتك للقراءة فقط.');
+      return;
     }
+    setIsSaving(true);
     try {
       const res = await fetch('/api/custody', {
         method: 'POST',
@@ -225,13 +218,20 @@ export default function CustodyPage() {
       });
       if (res.ok) {
         setStore(updatedStore);
+        if (typeof window !== 'undefined') {
+          try {
+            localStorage.setItem('mazar_custody_backup', JSON.stringify(updatedStore));
+          } catch (e) {}
+        }
         setNotification(msg);
         setTimeout(() => setNotification(null), 3000);
       } else {
         alert('فشل حفظ التعديلات على السيرفر');
+        await fetchCustodyData();
       }
     } catch (e) {
       alert('حدث خطأ أثناء الحفظ');
+      await fetchCustodyData();
     } finally {
       setIsSaving(false);
     }

@@ -32,9 +32,15 @@ export default function UnitsManagement() {
 
   const refreshData = useCallback(async () => {
     setIsLoading(true);
-    const data = await getPublicSystemUnits();
-    setAllUnits(data);
-    setIsLoading(false);
+    try {
+      const data = await getPublicSystemUnits();
+      setAllUnits(data);
+    } catch (err) {
+      console.error('Failed to load units:', err);
+      setError('فشل تحميل الوحدات من قاعدة البيانات.');
+    } finally {
+      setIsLoading(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -75,11 +81,13 @@ export default function UnitsManagement() {
     });
 
   const toggleStatus = async (id: string, currentStatus: string) => {
+    if (isModerator) return;
     setIsLoading(true);
     setError(null);
     try {
       const nextStatus = currentStatus === 'متاح' ? 'صيانة' : 'متاح';
-      await updateUnitDetails(id, { status: nextStatus });
+      const { updateDbUnitDetails } = await import('@/lib/actions/db');
+      await updateDbUnitDetails(id, { status: nextStatus });
       await refreshData();
     } catch (err) {
       console.error(err);
@@ -99,13 +107,14 @@ export default function UnitsManagement() {
       setIsLoading(true);
       setError(null);
       try {
-        await updateUnitDetails(editingUnit.id, isModerator ? { price: editingUnit.price } : editingUnit);
+        const { updateDbUnitDetails } = await import('@/lib/actions/db');
+        await updateDbUnitDetails(editingUnit.id, isModerator ? { price: editingUnit.price } : editingUnit);
         setIsModalOpen(false);
         setEditingUnit(null);
         await refreshData();
       } catch (err) {
         console.error(err);
-        setError('فشل حفظ تفاصيل الوحدة.');
+        setError('فشل حفظ تفاصيل الوحدة في قاعدة البيانات.');
       } finally {
         setIsLoading(false);
       }

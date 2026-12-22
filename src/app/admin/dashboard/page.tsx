@@ -13,6 +13,18 @@ import { formatWhatsAppNumber, formatUnitName, cleanManualNotes, hasAnyMeaningfu
 const CONFIRMED_STATUSES = ['مؤكد', 'approved', 'مؤكد/دخول', 'مغادر/تنظيف', 'مغادر/تم'];
 const PENDING_STATUSES = ['جديد', 'قيد المراجعة', 'pending', 'رد جديد'];
 
+const getTodayLocalDateStr = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+};
+
+const addDaysToDateStr = (dateStr: string, days: number) => {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  if (!y || !m || !d) return dateStr;
+  const dt = new Date(y, m - 1, d + days);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+};
+
 export default function DashboardOverview() {
   const [newBookingToast, setNewBookingToast] = useState<any>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -37,7 +49,7 @@ export default function DashboardOverview() {
   const [apartmentMap, setApartmentMap] = useState<any[]>([]);
   const [fullMap, setFullMap] = useState<any[]>([]);
 
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+  const [selectedDate, setSelectedDate] = useState(getTodayLocalDateStr);
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [inventoryStats, setInventoryStats] = useState<any[]>([]);
   const [allBookings, setAllBookings] = useState<any[]>([]);
@@ -89,7 +101,7 @@ export default function DashboardOverview() {
   }, []);
 
   const isPartner = adminRole === 'Partner';
-  const isAkoura = adminRole === 'Akoura';
+  const isAkoura = adminRole === 'Akoura' || adminRole === 'Aura';
   const canManageTodo = !isPartner && !isAkoura;
 
   const loadOverviewData = useCallback(async () => {
@@ -105,17 +117,20 @@ export default function DashboardOverview() {
       setCustomerProfileNotesCache(customerNotes);
     }
 
-    const currentRole = typeof window !== 'undefined'
-      ? (JSON.parse(sessionStorage.getItem('adminInfo') || '{}')?.role || adminRole)
-      : adminRole;
-    const isCurrentAkoura = currentRole === 'Akoura';
+    let currentRole = adminRole;
+    if (typeof window !== 'undefined') {
+      try {
+        currentRole = JSON.parse(sessionStorage.getItem('adminInfo') || '{}')?.role || adminRole;
+      } catch {}
+    }
+    const isCurrentAkoura = currentRole === 'Akoura' || currentRole === 'Aura';
     const isCurrentPartner = currentRole === 'Partner';
     const isCurrentMohsen = currentRole === 'Mohsen';
 
     if (isCurrentPartner || isCurrentAkoura) {
       apts = apts.filter((u: any) => u.branch === 3);
       const branch3Ids = apts.map((u: any) => u.id);
-      bookings = bookings.filter((b: any) => branch3Ids.includes(b.apartmentId) || String(b.apartmentId).startsWith('p-s') || String(b.apartmentId).startsWith('apt-'));
+      bookings = bookings.filter((b: any) => branch3Ids.includes(b.apartmentId) || String(b.apartmentId || '').startsWith('p-s'));
     } else if (isCurrentMohsen) {
       // Mohsen ONLY has Mazar 1 & 2 Studios (b1-s1..12 and b2-s1..12)
       apts = apts.filter((u: any) => {
@@ -143,13 +158,8 @@ export default function DashboardOverview() {
     setUnits(apts);
 
     const targetDateStr = selectedDate;
-    const nextDay = new Date(selectedDate);
-    nextDay.setDate(nextDay.getDate() + 1);
-    const nextDayStr = nextDay.toISOString().split('T')[0];
-
-    const dayAfter = new Date(selectedDate);
-    dayAfter.setDate(dayAfter.getDate() + 2);
-    const dayAfterStr = dayAfter.toISOString().split('T')[0];
+    const nextDayStr = addDaysToDateStr(selectedDate, 1);
+    const dayAfterStr = addDaysToDateStr(selectedDate, 2);
 
     const confirmed = bookings.filter((b: any) => CONFIRMED_STATUSES.includes(b.status));
 
@@ -258,11 +268,12 @@ const isUnitMatch = (b: any, unitId: string, unitTitleAr?: string) => {
       };
 
       const cat = getUnitCategory(apt.id, apt.type);
+      const isViewingToday = targetDateStr === getTodayLocalDateStr();
 
       return {
         ...apt,
         category: cat,
-        isOccupied: !!activeBooking || apt.status === 'مشغول',
+        isOccupied: !!activeBooking || (isViewingToday && apt.status === 'مشغول'),
         guest: activeBooking?.name,
         bookingId: activeBooking?.id,
         phone: activeBooking?.phone,
@@ -307,7 +318,7 @@ const isUnitMatch = (b: any, unitId: string, unitTitleAr?: string) => {
     });
 
     setFullMap(map);
-    setUnits(apts);
+    setUnits(map);
     if (selectedCategory === 'all') {
       setApartmentMap(map);
     } else {
@@ -436,17 +447,21 @@ const isUnitMatch = (b: any, unitId: string, unitTitleAr?: string) => {
     if (!confirm('هل أنت تأكد من مسح وحذف هذا الطلب نهائياً؟')) return;
     try {
       await deleteDbBooking(reqId);
-      loadOverviewData();
+      await loadOverviewData();
     } catch {
       alert('حدث خطأ أثناء حذف الطلب.');
     }
   };
 
   const handleClearAllPendingWebRequests = async () => {
+    if (!isMoamenOrMedhat() && !['Owner', 'Super Admin'].includes(adminRole)) {
+      alert('عذراً، هذا الإجراء متاح للمالك فقط.');
+      return;
+    }
     if (!confirm('هل تريد مسح كافة الطلبات الوهمية والتجريبية نهائياً من قاعدة البيانات؟')) return;
     try {
       await deleteAllPendingDbBookings();
-      loadOverviewData();
+      await loadOverviewData();
     } catch {
       alert('حدث خطأ أثناء مسح الطلبات.');
     }
@@ -483,16 +498,27 @@ const isUnitMatch = (b: any, unitId: string, unitTitleAr?: string) => {
     loadOverviewData();
     const supabase = getSupabaseBrowserClient();
     if (!supabase) return;
+    let toastTimer: ReturnType<typeof setTimeout> | null = null;
     const channel = supabase
       .channel('dashboard-realtime')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'bookings' }, (payload: any) => {
         if (audioRef.current) audioRef.current.play().catch(() => {});
         setNewBookingToast(payload.new);
         loadOverviewData();
-        setTimeout(() => setNewBookingToast(null), 8000);
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => setNewBookingToast(null), 8000);
+      })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'bookings' }, () => {
+        loadOverviewData();
+      })
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'bookings' }, () => {
+        loadOverviewData();
       })
       .subscribe();
-    return () => { supabase.removeChannel(channel); };
+    return () => {
+      if (toastTimer) clearTimeout(toastTimer);
+      supabase.removeChannel(channel);
+    };
   }, [loadOverviewData]);
 
   // 🔮 Smart Booking Assistant Algorithm for Overview Page
@@ -524,7 +550,7 @@ const isUnitMatch = (b: any, unitId: string, unitTitleAr?: string) => {
     targetUnits.forEach((unit: any) => {
       // Find all bookings for this unit to check gaps and overlap
       const unitBookings = allBookings.filter((b: any) => {
-        if (b.status === 'deleted' || b.status === 'cancelled' || b.status === 'rejected') return false;
+        if (!CONFIRMED_STATUSES.includes(b.status)) return false;
         const bUnitId = b.apartmentId || b.studio;
         return bUnitId === unit.id;
       });

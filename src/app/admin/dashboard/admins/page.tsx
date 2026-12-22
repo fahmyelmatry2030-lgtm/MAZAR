@@ -46,12 +46,24 @@ export default function AdminsManagementPage() {
   };
 
   const handleSave = async () => {
+    if (isLoading) return;
     if (!username || !password || !name) {
       setErrorMsg('يرجى تعبئة جميع الحقول المطلوبة.');
       return;
     }
 
-    // Role safety check (Can't downgrade original Super Admin randomly if it's oneself, but we trust the inputs for now)
+    if (
+      editingAdmin &&
+      editingAdmin.role === 'Super Admin' &&
+      role !== 'Super Admin' &&
+      admins.filter(a => a.role === 'Super Admin').length <= 1
+    ) {
+      setErrorMsg('لا يمكن تغيير صلاحية آخر مدير عام (Super Admin) في النظام.');
+      return;
+    }
+
+    setIsLoading(true);
+    setErrorMsg('');
     try {
       const adminData = { username, password, name, role };
       let res;
@@ -183,13 +195,13 @@ export default function AdminsManagementPage() {
                   <option value="مدير الحجوزات">مدير حجوزات (لا يمكنه تعديل الوحدات أو التقارير)</option>
                   <option value="مدير الوحدات">مدير وحدات (لا يمكنه رؤية الحجوزات والتقارير)</option>
                   <option value="Mohsen">شريك مزار 1 و 2 (حساب محسن - مزار 1 و 2 فقط)</option>
-                  <option value="Aura">شريك مزار 3 (حساب Aura - رؤية مزار 3 فقط)</option>
+                  <option value="Akoura">شريك مزار 3 (حساب Akoura - رؤية مزار 3 فقط)</option>
                 </select>
               </div>
             </div>
 
             <div className="flex gap-4 pt-6 border-t border-[#EAE4D9]/50">
-              <button onClick={handleSave} className="flex-[2] bg-[#C1A68D] text-white font-black py-4.5 px-6 rounded-2xl hover:bg-[#D5C5B3] transition-all text-sm shadow-xl shadow-[#C1A68D]/20 active:scale-95">حفظ الحساب ✅</button>
+              <button onClick={handleSave} disabled={isLoading} className="flex-[2] bg-[#C1A68D] text-white font-black py-4.5 px-6 rounded-2xl hover:bg-[#D5C5B3] transition-all text-sm shadow-xl shadow-[#C1A68D]/20 active:scale-95 disabled:opacity-50">{isLoading ? 'جاري الحفظ...' : 'حفظ الحساب ✅'}</button>
               <button onClick={() => setIsModalOpen(false)} className="flex-1 bg-white border border-[#EAE4D9] text-[#7A7061] font-black py-4.5 px-6 rounded-2xl hover:bg-[#FDFBF7] transition-all text-sm">إلغاء</button>
             </div>
           </div>

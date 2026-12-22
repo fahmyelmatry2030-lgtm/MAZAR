@@ -319,6 +319,7 @@ function ReportsContent() {
   });
   
   const [isLoading, setIsLoading] = useState(true);
+  const [isSavingNewRecord, setIsSavingNewRecord] = useState(false);
   const [saveStatus, setSaveStatus] = useState('');
   const [editingBooking, setEditingBooking] = useState<any>(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -481,7 +482,7 @@ function ReportsContent() {
   const loadData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [b, u, customerNotes] = await Promise.all([getFreshDbBookings(), getDbUnits(), getDbCustomerNotes()]);
+      const [b, u, customerNotes] = await Promise.all([getFreshDbBookings(Date.now().toString(), true), getDbUnits(), getDbCustomerNotes()]);
       if (customerNotes && typeof customerNotes === 'object') {
         setCustomerProfileNotesCache(customerNotes);
       }
@@ -554,6 +555,11 @@ function ReportsContent() {
       let finalValue = value;
       if (field === 'checkIn' || field === 'checkOut' || field === 'bookingDate') {
         finalValue = parseDate(value);
+        if (!finalValue || !/^\d{4}-\d{2}-\d{2}$/.test(String(finalValue)) || isNaN(new Date(finalValue).getTime())) {
+          setSaveStatus('❌ صيغة التاريخ غير صحيحة (مثال: 25/12/2026)');
+          setTimeout(() => setSaveStatus(''), 4000);
+          return;
+        }
       }
 
       const updates: any = { [field]: finalValue };
@@ -1151,10 +1157,12 @@ function ReportsContent() {
 
   const handleSaveNewRecord = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSavingNewRecord) return;
     try {
       if (!selectedUnit) return alert('الرجاء اختيار وحدة أولاً');
-      if (!newRecord.name) return alert('الرجاء إدخال اسم العميل');
+      if (!newRecord.name.trim()) return alert('الرجاء إدخال اسم العميل');
 
+      setIsSavingNewRecord(true);
       setSaveStatus('جاري الحفظ...');
 
       const checkInStr = newRecord.checkIn || new Date().toISOString().split('T')[0];
@@ -1232,9 +1240,39 @@ function ReportsContent() {
           await loadData();
         }
 
+        // Auto-switch month/year to match the newly added booking so it never looks like it "disappeared"
+        const checkInParts = checkInStr.split('-');
+        const targetYear = checkInParts.length >= 2 ? parseInt(checkInParts[0], 10) : selectedYear;
+        const targetMonth = checkInParts.length >= 2 ? parseInt(checkInParts[1], 10) - 1 : selectedMonth;
+        const switchedMonth = !isNaN(targetYear) && !isNaN(targetMonth) && (targetYear !== selectedYear || targetMonth !== selectedMonth);
+        if (switchedMonth) {
+          setSelectedYear(targetYear);
+          setSelectedMonth(targetMonth);
+        }
+
+        // Clear active broker/search filters if they would hide the newly saved booking
+        if (selectedBrokerFilter !== 'all') {
+          const savedBroker = String(newRecord.brokerName || '').trim().toLowerCase();
+          if (!savedBroker.includes(selectedBrokerFilter.trim().toLowerCase())) {
+            setSelectedBrokerFilter('all');
+          }
+        }
+        if (reportSearchTerm.trim()) {
+          const q = reportSearchTerm.trim().toLowerCase();
+          const matchesSearch =
+            String(newRecord.name || '').toLowerCase().includes(q) ||
+            String(newRecord.brokerName || '').toLowerCase().includes(q) ||
+            String(newRecord.phone || '').includes(q);
+          if (!matchesSearch) {
+            setReportSearchTerm('');
+          }
+        }
+
         // Reset form
-        const resetStr = String(selectedMonth + 1).padStart(2, '0');
-        const sDateStr = `${selectedYear}-${resetStr}-01`;
+        const effectiveYear = switchedMonth ? targetYear : selectedYear;
+        const effectiveMonth = switchedMonth ? targetMonth : selectedMonth;
+        const resetStr = String(effectiveMonth + 1).padStart(2, '0');
+        const sDateStr = `${effectiveYear}-${resetStr}-01`;
         setNewRecord({
           name: '',
           nationality: '',
@@ -1251,8 +1289,8 @@ function ReportsContent() {
           paymentMethod: '',
           notes: ''
         } as any);
-        setSaveStatus('✅ تمت إضافة السجل للجدول');
-        setTimeout(() => setSaveStatus(''), 3000);
+        setSaveStatus(switchedMonth ? `✅ تمت إضافة الحجز وتم الانتقال لشهر ${MONTHS_AR[targetMonth]} ${targetYear}` : '✅ تمت إضافة السجل للجدول');
+        setTimeout(() => setSaveStatus(''), 4000);
       } else {
         setSaveStatus(`❌ فشل: ${result.error}`);
         // Keep status message longer if it's an error
@@ -1261,7 +1299,9 @@ function ReportsContent() {
     } catch (err: any) {
       console.error(err);
       setSaveStatus(`❌ فشل غير متوقع: ${err.message || ''}`);
-      setTimeout(() => setSaveStatus(''), 3000);
+      setTimeout(() => setSaveStatus(''), 6000);
+    } finally {
+      setIsSavingNewRecord(false);
     }
   };
 
@@ -1995,8 +2035,19 @@ function ReportsContent() {
                   </div>
                 </div>
 
-                <div className="flex justify-end mt-2">
-                  <button type="submit" className="h-[40px] px-10 bg-[#2A2723] text-white font-black rounded-xl hover:bg-black transition-all text-sm whitespace-nowrap shadow-lg">إضافة للجدول</button>
+                <div className="flex items-center justify-end gap-3 mt-2">
+                  {saveStatus && (
+                    <span className={`text-xs font-black px-3 py-1.5 rounded-xl border ${saveStatus.startsWith('❌') ? 'bg-red-50 text-red-600 border-red-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'}`}>
+                      {saveStatus}
+                    </span>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={isSavingNewRecord}
+                    className="h-[40px] px-10 bg-[#2A2723] text-white font-black rounded-xl hover:bg-black transition-all text-sm whitespace-nowrap shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {isSavingNewRecord ? 'جاري الحفظ...' : 'إضافة للجدول'}
+                  </button>
                 </div>
               </form>
             </div>

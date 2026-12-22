@@ -433,17 +433,29 @@ function CustomerModal({
             )}
           </div>
 
-          {/* ── Footer Delete ────────────────────────────────────── */}
-          <div className="flex-shrink-0 px-6 py-4 border-t border-[#EAE4D9]/30">
-            <button
-              onClick={() => onDelete(customer.phone, customer.name)}
-              disabled={isDeleting}
-              className="w-full flex items-center justify-center gap-2 bg-red-50 hover:bg-red-500 text-red-500 hover:text-white border border-red-200 font-black py-3 rounded-2xl text-sm transition-all disabled:opacity-30"
-            >
-              <Trash2 size={14} />
-              {isDeleting ? 'جاري الحذف...' : 'حذف هذا العميل نهائياً'}
-            </button>
-          </div>
+          {/* ── Footer Delete (Owners/Admins only) ───────────────── */}
+          {(() => {
+            let canDeleteCustomer = false;
+            if (typeof window !== 'undefined') {
+              try {
+                const role = JSON.parse(sessionStorage.getItem('adminInfo') || '{}')?.role || '';
+                canDeleteCustomer = ['Owner', 'Super Admin', 'Admin'].includes(role);
+              } catch {}
+            }
+            if (!canDeleteCustomer) return null;
+            return (
+              <div className="flex-shrink-0 px-6 py-4 border-t border-[#EAE4D9]/30">
+                <button
+                  onClick={() => onDelete(customer.phone, customer.name)}
+                  disabled={isDeleting}
+                  className="w-full flex items-center justify-center gap-2 bg-red-50 hover:bg-red-500 text-red-500 hover:text-white border border-red-200 font-black py-3 rounded-2xl text-sm transition-all disabled:opacity-30"
+                >
+                  <Trash2 size={14} />
+                  {isDeleting ? 'جاري الحذف...' : 'حذف هذا العميل نهائياً'}
+                </button>
+              </div>
+            );
+          })()}
         </div>
       </div>
 
@@ -482,17 +494,25 @@ export default function CustomersDatabase() {
 
   const loadData = useCallback(async () => {
     setIsLoading(true);
-    let data = await getFreshDbBookings(Date.now().toString());
-    const currentRole = typeof window !== 'undefined'
-      ? (JSON.parse(sessionStorage.getItem('adminInfo') || '{}')?.role || adminRole)
-      : adminRole;
-    if (currentRole === 'Akoura' || currentRole === 'Partner') {
-      data = data.filter((b: any) => String(b.apartmentId).startsWith('p-s') || String(b.apartmentId).startsWith('apt-') || !b.apartmentId);
-    } else if (currentRole === 'Mohsen') {
-      data = data.filter((b: any) => !String(b.apartmentId).startsWith('p-s') && !String(b.apartmentId).startsWith('apt-'));
+    try {
+      let data = await getFreshDbBookings(Date.now().toString(), true);
+      let currentRole = adminRole;
+      if (typeof window !== 'undefined') {
+        try {
+          currentRole = JSON.parse(sessionStorage.getItem('adminInfo') || '{}')?.role || adminRole;
+        } catch {}
+      }
+      if (['Akoura', 'Aura', 'Partner'].includes(currentRole)) {
+        data = data.filter((b: any) => String(b.apartmentId || '').startsWith('p-s'));
+      } else if (currentRole === 'Mohsen') {
+        data = data.filter((b: any) => !String(b.apartmentId || '').startsWith('p-s') && !String(b.apartmentId || '').startsWith('apt-'));
+      }
+      setBookings(data);
+    } catch (err) {
+      console.error('Failed to load customers:', err);
+    } finally {
+      setIsLoading(false);
     }
-    setBookings(data);
-    setIsLoading(false);
   }, [adminRole]);
 
   useEffect(() => { loadData(); }, [loadData]);
@@ -500,6 +520,7 @@ export default function CustomersDatabase() {
   const customers = useMemo<CustomerRecord[]>(() => {
     const map = new Map<string, CustomerRecord>();
     bookings.forEach(b => {
+      if (['deleted', 'cancelled', 'rejected', 'ملغى', 'ملغي', 'مرفوض'].includes(String(b.status || '').trim())) return;
       const phone = b.phone?.trim();
       if (!phone) return;
       const hasDiscount = b.notes && DISCOUNT_KW.some(kw => String(b.notes).toLowerCase().includes(kw));
