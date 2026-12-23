@@ -1971,6 +1971,7 @@ const isUnitMatch = (b: any, unitId: string, unitTitleAr?: string) => {
                     <th className="px-4 py-4 text-center">الحالة</th>
                     <th className="px-4 py-4 text-center">حجوزات قادمة</th>
                     <th className="px-4 py-4 text-center">تاريخ خروج آخر حجز</th>
+                    <th className="lg:hidden sticky left-0 z-20 bg-[#2A2723] px-1.5 py-4 text-center w-12 shadow-[-4px_0_8px_rgba(0,0,0,0.15)]">الوحدة</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#EAE4D9]/40 text-xs">
@@ -2014,39 +2015,51 @@ const isUnitMatch = (b: any, unitId: string, unitTitleAr?: string) => {
                                      ? parseInt(apt.id.replace('apt-',''),10)+40
                                      : 0;
 
-                      // Exact order & progressive tones:
+                      // Exact order & distinct group colors:
                       // 1) Mazar 1 & 2 (1 - 24): Light Cream Beige
                       // 2) Mazar 3 (25 - 30): Warm Beige
-                      // 3) Mazar Elite (31 - 35): Rich Warm Sand
-                      // 4) Mazar Roof (36): Distinct Calm Sage-Teal
-                      // 5) Mazar Marina (37 - 40): Soft Sky-Blue (when enabled)
+                      // 3) Mazar Elite (31 - 35): Distinct Warm Amber-Gold
+                      // 4) Mazar Roof (36): Distinct Calm Emerald-Teal
+                      // 5) Mazar Marina (37 - 40): Soft Sky-Blue
                       // 6) External Apartments (41 - 43): Soft Muted Café
                       const isStudio24 = isB1 || isB2 || (num >= 1 && num <= 24 && !isPs && !isExt && !isElite && !isRoof && !isMarina);
                       const isApt6 = isPs || (num >= 25 && num <= 30 && !isExt && !isElite && !isRoof && !isMarina);
 
                       const rowBg = isRoof
-                        ? 'bg-[#EEF5F2] hover:bg-[#E1EFEA] border-r-4 border-r-[#5B8C7A]'
+                        ? 'bg-[#E3F5F0] hover:bg-[#D0ECE4] border-r-4 border-r-[#0F766E]'
                         : isMarina
-                        ? 'bg-[#EFF6FF] hover:bg-[#DBEAFE] border-r-4 border-r-[#3B82F6]'
+                        ? 'bg-[#EFF6FF] hover:bg-[#DBEAFE] border-r-4 border-r-[#2563EB]'
                         : isElite
-                        ? 'bg-[#E5D7C4] hover:bg-[#DBCAAD] border-r-4 border-r-[#8C6D53]'
+                        ? 'bg-[#FEF5E1] hover:bg-[#FDEBC4] border-r-4 border-r-[#D97706]'
                         : isStudio24
                         ? 'bg-[#FAF6F0] hover:bg-[#F4ECE2] border-r-4 border-r-[#C1A68D]'
                         : isApt6
                         ? 'bg-[#EFE6D8] hover:bg-[#E6DAC7] border-r-4 border-r-[#A3866A]'
-                        : 'bg-[#DCD0C0] hover:bg-[#D1C1AE] border-r-4 border-r-[#755B45]';
+                        : 'bg-[#E5D9CC] hover:bg-[#D9C8B6] border-r-4 border-r-[#755B45]';
 
                       const badgeColor = isRoof
-                        ? 'bg-[#5B8C7A] text-white font-black shadow-sm'
+                        ? 'bg-[#0F766E] text-white font-black shadow-sm'
                         : isMarina
-                        ? 'bg-[#3B82F6] text-white font-black shadow-sm'
+                        ? 'bg-[#2563EB] text-white font-black shadow-sm'
                         : isElite
-                        ? 'bg-[#8C6D53] text-white font-black shadow-sm'
+                        ? 'bg-[#D97706] text-white font-black shadow-sm'
                         : isStudio24
                         ? 'bg-[#C1A68D] text-white font-black shadow-sm'
                         : isApt6
                         ? 'bg-[#A3866A] text-white font-black shadow-sm'
                         : 'bg-[#755B45] text-white font-black shadow-sm';
+
+                      const stickyLabel = isRoof
+                        ? 'روف 36'
+                        : isElite
+                        ? `إيليت ${num}`
+                        : isMarina
+                        ? `مارينا ${num}`
+                        : isPs
+                        ? `م3 - ${num}`
+                        : isExt
+                        ? `شقة ${num - 40}`
+                        : `س ${num}`;
 
                       return (
                         <tr key={apt.id} className={`${rowBg} transition-colors`}>
@@ -2252,6 +2265,18 @@ const isUnitMatch = (b: any, unitId: string, unitTitleAr?: string) => {
                                 {apt.lastCheckOut ? <span className="text-gray-400 font-bold opacity-60">آخر: {formatMiniDate(apt.lastCheckOut)}</span> : <span>—</span>}
                               </div>
                             )}
+                          </td>
+
+                          {/* STICKY LEFT UNIT INDICATOR (mobile/tablet horizontal scroll helper) */}
+                          <td className="lg:hidden sticky left-0 z-10 p-0 text-center shadow-[-4px_0_8px_rgba(0,0,0,0.08)]">
+                            <button
+                              type="button"
+                              onClick={() => handleUnitClick(apt)}
+                              className={`${badgeColor} w-full h-full min-h-[48px] px-1 py-2 flex items-center justify-center text-[9px] leading-tight whitespace-nowrap cursor-pointer`}
+                              title={apt.title?.ar || apt.id}
+                            >
+                              {stickyLabel}
+                            </button>
                           </td>
                         </tr>
                       );

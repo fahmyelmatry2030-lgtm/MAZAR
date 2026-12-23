@@ -65,18 +65,18 @@ function KpiCard({
 }) {
   return (
     <div
-      className={`${bg} p-5 rounded-2xl border ${border} shadow-sm text-center flex flex-col items-center justify-center gap-1 ${highlighted ? 'ring-2 ring-[#FACC15]' : ''}`}
+      className={`${bg} p-3 sm:p-5 rounded-xl sm:rounded-2xl border ${border} shadow-sm text-center flex flex-col items-center justify-center gap-0.5 sm:gap-1 ${highlighted ? 'ring-2 ring-[#FACC15]' : ''}`}
     >
-      <p className="text-[10px] font-black text-[#7A7061] uppercase tracking-widest">{label}</p>
-      <div className={`text-2xl font-black ${color}`}>
-        {value} <small className="text-xs font-bold text-[#7A7061]">ج.م</small>
+      <p className="text-[9px] sm:text-[10px] font-black text-[#7A7061] uppercase tracking-wider sm:tracking-widest leading-tight">{label}</p>
+      <div className={`text-lg sm:text-2xl font-black ${color} leading-tight`}>
+        {value} <small className="text-[10px] sm:text-xs font-bold text-[#7A7061]">ج.م</small>
       </div>
-      {sub && <p className="text-[9px] text-[#7A7061] font-bold">{sub}</p>}
+      {sub && <p className="text-[8px] sm:text-[9px] text-[#7A7061] font-bold">{sub}</p>}
     </div>
   );
 }
 
-// ── جدول توزيع الأرباح ──
+// ── جدول توزيع الأرباح (متجاوب بدون سكرول يمين وشمال على الفون) ──
 function ProfitDistribution({
   partners,
   netProfit,
@@ -87,30 +87,30 @@ function ProfitDistribution({
   isLoading: boolean;
 }) {
   return (
-    <div className="overflow-x-auto mt-4">
-      <table className="w-full border-collapse text-center">
+    <div className="mt-3 sm:mt-4 rounded-xl overflow-hidden border border-[#EAE4D9]/60">
+      <table className="w-full table-fixed border-collapse text-center">
         <thead>
           <tr className="bg-[#FDFBF7]">
-            <th className="px-4 py-3 text-[10px] font-black text-[#7A7061] border border-[#EAE4D9]/60">توزيع الأرباح</th>
+            <th className="hidden sm:table-cell px-4 py-3 text-[10px] font-black text-[#7A7061] border border-[#EAE4D9]/60 w-28">توزيع الأرباح</th>
             {partners.map((p) => (
-              <th key={p.key} className="px-6 py-3 font-black text-sm text-[#2A2723] border border-[#EAE4D9]/60">
-                {p.label}
-                <span className="block text-[10px] font-bold text-[#C1A68D]">{p.displayPct || `%${p.percentage}`}</span>
+              <th key={p.key} className="px-1 sm:px-4 py-2 sm:py-3 font-black text-xs sm:text-sm text-[#2A2723] border border-[#EAE4D9]/60">
+                <span className="truncate block">{p.label}</span>
+                <span className="block text-[9px] sm:text-[10px] font-bold text-[#C1A68D]">{p.displayPct || `%${p.percentage}`}</span>
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
           <tr>
-            <td className="px-4 py-5 font-black text-[#7A7061] text-xs border border-[#EAE4D9]/40 bg-[#FDFBF7]/60">
+            <td className="hidden sm:table-cell px-4 py-5 font-black text-[#7A7061] text-xs border border-[#EAE4D9]/40 bg-[#FDFBF7]/60">
               القيمة
             </td>
             {partners.map((p) => (
-              <td key={p.key} className="px-6 py-5 border border-[#EAE4D9]/40">
-                <div className={`text-xl font-black ${netProfit >= 0 ? 'text-green-600' : 'text-red-500'}`}>
+              <td key={p.key} className="px-1 sm:px-4 py-2.5 sm:py-5 border border-[#EAE4D9]/40">
+                <div className={`text-sm sm:text-xl font-black leading-tight ${netProfit >= 0 ? 'text-green-600' : 'text-red-500'}`}>
                   {isLoading ? '...' : Math.round((netProfit * p.percentage) / 100).toLocaleString()}
                 </div>
-                <div className="text-[10px] text-[#7A7061] font-bold mt-1">ج.م</div>
+                <div className="text-[8px] sm:text-[10px] text-[#7A7061] font-bold mt-0.5">ج.م</div>
               </td>
             ))}
           </tr>
@@ -958,20 +958,20 @@ export default function FinancePage() {
         }
 
         return (
-          <div className="bg-white rounded-[2.5rem] border border-[#EAE4D9] shadow-lg overflow-hidden">
-            <div className="bg-[#FAF7F0] px-8 py-5 border-b border-[#EAE4D9] flex items-center justify-center gap-4">
+          <div className="bg-white rounded-3xl sm:rounded-[2.5rem] border border-[#EAE4D9] shadow-lg overflow-hidden">
+            <div className="bg-[#FAF7F0] px-4 sm:px-8 py-4 sm:py-5 border-b border-[#EAE4D9] flex items-center justify-center gap-3 sm:gap-4">
               <div className="h-[2px] flex-1 bg-gradient-to-l from-[#333A22]/40 to-transparent" />
-              <h2 className="text-2xl md:text-3xl font-black text-[#2A2723] tracking-tight">النسب النهائية</h2>
+              <h2 className="text-lg sm:text-2xl md:text-3xl font-black text-[#2A2723] tracking-tight">النسب النهائية</h2>
               <div className="h-[2px] flex-1 bg-gradient-to-r from-[#333A22]/40 to-transparent" />
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-center">
+              <table className="w-full table-fixed sm:table-auto border-collapse text-center">
                 <thead>
                   <tr className="bg-[#333A22] text-white">
-                    <th className="px-6 py-4 text-sm font-black border border-white/15 text-right min-w-[170px]">البند</th>
+                    <th className="px-1.5 sm:px-6 py-2.5 sm:py-4 text-[9px] sm:text-sm font-black border border-white/15 text-right w-[22%] sm:w-auto sm:min-w-[160px]">البند</th>
                     {partnerCols.map((col) => (
-                      <th key={col.key} className="px-5 py-4 text-sm font-black border border-white/15 min-w-[115px]">
+                      <th key={col.key} className="px-0.5 sm:px-4 py-2.5 sm:py-4 text-[9px] sm:text-sm font-black border border-white/15 sm:min-w-[100px] truncate">
                         {col.label}
                       </th>
                     ))}
@@ -980,25 +980,25 @@ export default function FinancePage() {
                 <tbody className="divide-y divide-[#EAE4D9]">
                   {summaryRows.map((row) => (
                     <tr key={row.label} className="hover:bg-[#FDFBF7] transition-colors">
-                      <td className="px-6 py-4 text-right font-black text-sm text-[#2A2723] bg-[#FAF7F0]/60 border-l border-[#EAE4D9]">
+                      <td className="px-1.5 sm:px-6 py-2.5 sm:py-4 text-right font-black text-[9px] sm:text-sm text-[#2A2723] bg-[#FAF7F0]/60 border-l border-[#EAE4D9] leading-tight">
                         {row.label}
                       </td>
                       {partnerCols.map((col) => {
                         const share = row.shares[col.key];
                         if (!share) {
                           return (
-                            <td key={col.key} className="px-4 py-4 text-[#C1A68D]/60 font-black border-l border-[#EAE4D9]/60">
+                            <td key={col.key} className="px-0.5 sm:px-4 py-2.5 sm:py-4 text-[#C1A68D]/60 font-black text-[10px] sm:text-sm border-l border-[#EAE4D9]/60">
                               —
                             </td>
                           );
                         }
                         const amount = Math.round((row.netProfit * share.pct) / 100);
                         return (
-                          <td key={col.key} className="px-4 py-3 border-l border-[#EAE4D9]/60">
-                            <div className="text-[11px] font-black text-[#C1A68D] leading-tight">
+                          <td key={col.key} className="px-0.5 sm:px-4 py-2 sm:py-3 border-l border-[#EAE4D9]/60">
+                            <div className="text-[8px] sm:text-[11px] font-black text-[#C1A68D] leading-tight">
                               {share.displayPct}
                             </div>
-                            <div className={`text-base md:text-lg font-black mt-0.5 ${amount >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+                            <div className={`text-[10px] sm:text-base md:text-lg font-black mt-0.5 leading-tight ${amount >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
                               {isLoading ? '...' : amount.toLocaleString()}
                             </div>
                           </td>
@@ -1009,15 +1009,15 @@ export default function FinancePage() {
                 </tbody>
                 <tfoot>
                   <tr className="bg-[#333A22] text-white">
-                    <td className="px-6 py-5 text-right font-black text-base border border-white/15">المجموع</td>
+                    <td className="px-1.5 sm:px-6 py-3 sm:py-5 text-right font-black text-[10px] sm:text-base border border-white/15">المجموع</td>
                     {partnerCols.map((col) => {
                       const total = partnerTotals[col.key] || 0;
                       return (
-                        <td key={col.key} className="px-4 py-5 border border-white/15">
-                          <div className={`text-lg md:text-xl font-black ${total >= 0 ? 'text-[#A7F3D0]' : 'text-rose-300'}`}>
+                        <td key={col.key} className="px-0.5 sm:px-4 py-3 sm:py-5 border border-white/15">
+                          <div className={`text-[10px] sm:text-lg md:text-xl font-black leading-tight ${total >= 0 ? 'text-[#A7F3D0]' : 'text-rose-300'}`}>
                             {isLoading ? '...' : total.toLocaleString()}
                           </div>
-                          <div className="text-[10px] text-white/70 font-bold">ج.م</div>
+                          <div className="text-[8px] sm:text-[10px] text-white/70 font-bold">ج.م</div>
                         </td>
                       );
                     })}
