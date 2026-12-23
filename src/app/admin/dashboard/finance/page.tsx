@@ -371,10 +371,10 @@ export default function FinancePage() {
     )
     .reduce((s, e) => s + (parseFloat(e.amount) || 0), 0);
 
-  // المصروفات التشغيلية لـ مزار 3
+  // المصروفات التشغيلية لـ مزار 3 + Mazar Roof (نفس طريقة الحساب)
   const mazar3Expenses = monthlyExpenses
     .filter(e =>
-      (e.branch === 3 || e.branch === '3') &&
+      (e.branch === 3 || e.branch === '3' || Number(e.branch) === 8) &&
       e.category !== 'رواتب' &&
       e.category !== 'مرتبات' &&
       e.category !== 'مرتب'
@@ -384,11 +384,6 @@ export default function FinancePage() {
   // المصروفات التشغيلية لـ Mazar Elite
   const mazarEliteExpenses = monthlyExpenses
     .filter(e => Number(e.branch) === 7)
-    .reduce((s, e) => s + (parseFloat(e.amount) || 0), 0);
-
-  // المصروفات التشغيلية لـ Mazar Roof
-  const mazarRoofExpenses = monthlyExpenses
-    .filter(e => Number(e.branch) === 8)
     .reduce((s, e) => s + (parseFloat(e.amount) || 0), 0);
 
   // المصروفات التشغيلية لـ Mazar Marina
@@ -422,11 +417,11 @@ export default function FinancePage() {
   const mazar12NetProfit = mazar12Revenue - mazar12Commissions - mazar12Expenses - salariesTotal;
 
   // ════════════════════════════════════════════════
-  //  SECTION 2: مزار(3) — الوحدات من 25 إلى 30
+  //  SECTION 2: مزار(3) + Mazar Roof — الوحدات من 25 إلى 30 + وحدة 36
   // ════════════════════════════════════════════════
   const mazar3Bookings = monthlyBookings.filter(b => {
     const u = units.find(u => u.id === b.apartmentId);
-    return u?.branch === 3 || String(b.apartmentId || '').startsWith('p-s');
+    return u?.branch === 3 || String(b.apartmentId || '').startsWith('p-s') || isMazarRoofBookingMatch(b, units);
   });
 
   const mazar3Revenue = mazar3Bookings.reduce((sum, b) => sum + parseFloat(b.totalAmount || 0), 0);
@@ -436,7 +431,7 @@ export default function FinancePage() {
   const mazar3NetProfit = mazar3Revenue - mazar3Commissions - mazar3Expenses;
 
   // ════════════════════════════════════════════════
-  //  SECTION 1.5: Mazar Elite — استوديوهات 31 إلى 35
+  //  SECTION 2.25: Mazar Elite — استوديوهات 31 إلى 35
   // ════════════════════════════════════════════════
   const mazarEliteBookings = monthlyBookings.filter(b => isMazarEliteBookingMatch(b, units));
   const mazarEliteRevenue = mazarEliteBookings.reduce((sum, b) => sum + parseFloat(b.totalAmount || 0), 0);
@@ -444,16 +439,6 @@ export default function FinancePage() {
   const mazarEliteTotalNights = mazarEliteBookings.reduce((sum, b) => sum + (Number(b.numberOfDays) || 0), 0);
   const mazarEliteAvgNight = mazarEliteTotalNights > 0 ? mazarEliteRevenue / mazarEliteTotalNights : 0;
   const mazarEliteNetProfit = mazarEliteRevenue - mazarEliteCommissions - mazarEliteExpenses;
-
-  // ════════════════════════════════════════════════
-  //  SECTION 2.5: Mazar Roof — وحدة رقم 36
-  // ════════════════════════════════════════════════
-  const mazarRoofBookings = monthlyBookings.filter(b => isMazarRoofBookingMatch(b, units));
-  const mazarRoofRevenue = mazarRoofBookings.reduce((sum, b) => sum + parseFloat(b.totalAmount || 0), 0);
-  const mazarRoofCommissions = mazarRoofBookings.reduce((sum, b) => sum + parseFloat(b.commission || 0), 0);
-  const mazarRoofTotalNights = mazarRoofBookings.reduce((sum, b) => sum + (Number(b.numberOfDays) || 0), 0);
-  const mazarRoofAvgNight = mazarRoofTotalNights > 0 ? mazarRoofRevenue / mazarRoofTotalNights : 0;
-  const mazarRoofNetProfit = mazarRoofRevenue - mazarRoofCommissions - mazarRoofExpenses;
 
   // ════════════════════════════════════════════════
   //  SECTION 2.75: Mazar Marina — وحدات 37 إلى 40
@@ -577,13 +562,13 @@ export default function FinancePage() {
       </div>}
 
       {/* ══════════════════════════════════════════════════════════════
-          SECTION 2 ★ مزار(3) — الوحدات من شقة 25 إلى شقة 30
+          SECTION 2 ★ مزار(3) + Mazar Roof — الوحدات 25 إلى 30 + وحدة 36
       ══════════════════════════════════════════════════════════════ */}
       {!isMohsen && !isMahmoud && <div className="bg-white rounded-[2.5rem] border border-[#EAE4D9]/50 shadow-sm overflow-hidden">
         {/* عنوان القسم */}
         <div className="bg-[#2A2723] px-8 py-4 flex items-center gap-3">
-          <span className="text-white font-black text-sm tracking-widest">مزار (3)</span>
-          <span className="text-[#C1A68D] text-xs font-bold">— الوحدات من شقة 25 إلى شقة 30</span>
+          <span className="text-white font-black text-sm tracking-widest">مزار (3) + Mazar Roof</span>
+          <span className="text-[#C1A68D] text-xs font-bold">— الوحدات من 25 إلى 30 + وحدة 36 (رووف)</span>
         </div>
 
         <div className="p-6 space-y-6">
@@ -687,63 +672,6 @@ export default function FinancePage() {
             <ProfitDistribution
               partners={PARTNERS_MAZAR_ELITE}
               netProfit={mazarEliteNetProfit}
-              isLoading={isLoading}
-            />
-          </div>
-        </div>
-      </div>}
-
-      {/* ══════════════════════════════════════════════════════════════
-          SECTION 2.5 ★ Mazar Roof — وحدة رقم 36 (مؤمن + مدحت + كورة)
-      ══════════════════════════════════════════════════════════════ */}
-      {!isMohsen && !isMahmoud && <div className="bg-white rounded-[2.5rem] border border-[#5B8C7A]/40 shadow-sm overflow-hidden">
-        <div className="bg-gradient-to-r from-[#243B35] to-[#3A5A50] px-8 py-4 flex items-center gap-3">
-          <span className="text-[#A7F3D0] font-black text-sm tracking-widest">★ Mazar Roof</span>
-          <span className="text-[#D1FAE5] text-xs font-bold">— وحدة رقم 36</span>
-        </div>
-
-        <div className="p-6 space-y-6">
-          <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-5 gap-4">
-            <KpiCard
-              label="إجمالي الإيراد"
-              value={isLoading ? '...' : mazarRoofRevenue.toLocaleString()}
-              sub={`${mazarRoofBookings.length} حجز مؤكد`}
-              color="text-green-600"
-              border="border-green-200"
-            />
-            <KpiCard
-              label="المصروفات"
-              value={isLoading ? '...' : mazarRoofExpenses.toLocaleString()}
-              color="text-red-500"
-              border="border-red-200"
-            />
-            <KpiCard
-              label="العمولات"
-              value={isLoading ? '...' : mazarRoofCommissions.toLocaleString()}
-              color="text-orange-500"
-              border="border-orange-200"
-            />
-            <KpiCard
-              label="صافي الربح"
-              value={isLoading ? '...' : mazarRoofNetProfit.toLocaleString()}
-              color={mazarRoofNetProfit >= 0 ? 'text-green-700' : 'text-red-600'}
-              bg={mazarRoofNetProfit >= 0 ? 'bg-green-50' : 'bg-red-50'}
-              border={mazarRoofNetProfit >= 0 ? 'border-green-300' : 'border-red-300'}
-              highlighted={true}
-            />
-            <KpiCard
-              label="معدل سعر الليلة"
-              value={isLoading ? '...' : Math.round(mazarRoofAvgNight).toLocaleString()}
-              sub={`${mazarRoofTotalNights} ليلة`}
-              color="text-[#2A2723]"
-            />
-          </div>
-
-          <div>
-            <p className="text-xs font-black text-[#7A7061] mb-2 uppercase tracking-widest">توزيع الأرباح</p>
-            <ProfitDistribution
-              partners={PARTNERS_MAZAR_ROOF}
-              netProfit={mazarRoofNetProfit}
               isLoading={isLoading}
             />
           </div>
@@ -865,20 +793,8 @@ export default function FinancePage() {
         </div>
       </div>
       )}
-      {/* ════════════════ التقرير المالي الشامل ════════════════ */}
-      {!isMohsen && !isMahmoud && <div className="border-t border-[#EAE4D9] pt-10">
-        <FinancialSummaryTab
-          bookings={bookings}
-          units={units}
-          selectedMonth={selectedMonth}
-          selectedYear={selectedYear}
-          setSelectedMonth={setSelectedMonth}
-          setSelectedYear={setSelectedYear}
-        />
-      </div>}
-
       {/* ══════════════════════════════════════════════════════════════
-          جدول النسب النهائية — يظهر لمؤمن ومدحت فقط
+          جدول النسب النهائية — بعد حساب الشهر مباشرة (يظهر لمؤمن ومدحت فقط)
       ══════════════════════════════════════════════════════════════ */}
       {isMoamenOrMedhat && (() => {
         const partnerCols: Array<{ key: 'MO' | 'ME' | 'MH' | 'MN' | 'KOURA' | 'Mahmoud'; label: string }> = [
@@ -906,7 +822,7 @@ export default function FinancePage() {
             },
           },
           {
-            label: 'مزار 3',
+            label: 'مزار 3 + رووف',
             netProfit: mazar3NetProfit,
             shares: {
               MO: { pct: 25, displayPct: '25%' },
@@ -921,15 +837,6 @@ export default function FinancePage() {
               MO: { pct: 100 / 3, displayPct: '33.3%' },
               ME: { pct: 100 / 3, displayPct: '33.3%' },
               MH: { pct: 100 / 3, displayPct: '33.3%' },
-            },
-          },
-          {
-            label: 'مزار رووف',
-            netProfit: mazarRoofNetProfit,
-            shares: {
-              MO: { pct: 25, displayPct: '25%' },
-              ME: { pct: 25, displayPct: '25%' },
-              KOURA: { pct: 50, displayPct: '50%' },
             },
           },
           ...(SHOW_MAZAR_MARINA
@@ -980,8 +887,8 @@ export default function FinancePage() {
         }
 
         return (
-          <div className="bg-white rounded-[2.5rem] border border-[#EAE4D9] shadow-lg overflow-hidden mt-10">
-            <div className="bg-[#FAF7F0] px-8 py-6 border-b border-[#EAE4D9] flex items-center justify-center gap-4">
+          <div className="bg-white rounded-[2.5rem] border border-[#EAE4D9] shadow-lg overflow-hidden">
+            <div className="bg-[#FAF7F0] px-8 py-5 border-b border-[#EAE4D9] flex items-center justify-center gap-4">
               <div className="h-[2px] flex-1 bg-gradient-to-l from-[#333A22]/40 to-transparent" />
               <h2 className="text-2xl md:text-3xl font-black text-[#2A2723] tracking-tight">النسب النهائية</h2>
               <div className="h-[2px] flex-1 bg-gradient-to-r from-[#333A22]/40 to-transparent" />
@@ -1050,6 +957,18 @@ export default function FinancePage() {
           </div>
         );
       })()}
+
+      {/* ════════════════ المصروفات وكشف الحساب والمقارنة بين الشهور (تحت خالص) ════════════════ */}
+      {!isMohsen && !isMahmoud && <div className="border-t border-[#EAE4D9] pt-8">
+        <FinancialSummaryTab
+          bookings={bookings}
+          units={units}
+          selectedMonth={selectedMonth}
+          selectedYear={selectedYear}
+          setSelectedMonth={setSelectedMonth}
+          setSelectedYear={setSelectedYear}
+        />
+      </div>}
 
     </div>
   );
