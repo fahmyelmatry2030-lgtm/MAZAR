@@ -817,47 +817,47 @@ export default function FinancePage() {
           <span className="text-[#C1A68D] text-xs font-bold">— شقة (1) زكي رستم + شقة (2) سيتي ستارز + شقة (3) عباس الرئيسي</span>
         </div>
 
-        <div className="p-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="p-3 sm:p-5">
+          <div className="grid grid-cols-3 gap-2 sm:gap-4">
             {/* شقة (1) */}
-            <div className={`p-6 rounded-2xl border text-center ${apt1Net >= 0 ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}>
-              <p className="text-[10px] font-black text-[#7A7061] uppercase tracking-widest mb-3">صافي ربح شقة 1 (زكي رستم)</p>
-              <div className={`text-3xl font-black ${apt1Net >= 0 ? 'text-green-700' : 'text-red-600'}`}>
+            <div className={`p-2.5 sm:p-5 rounded-xl sm:rounded-2xl border text-center ${apt1Net >= 0 ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}>
+              <p className="text-[9px] sm:text-[11px] font-black text-[#7A7061] mb-1.5 sm:mb-2 leading-tight">شقة 1 (زكي رستم)</p>
+              <div className={`text-base sm:text-2xl md:text-3xl font-black leading-tight ${apt1Net >= 0 ? 'text-green-700' : 'text-red-600'}`}>
                 {isLoading ? '...' : apt1Net.toLocaleString()}
-                <small className="text-sm font-bold text-[#7A7061] ml-1">ج.م</small>
+                <small className="text-[9px] sm:text-xs font-bold text-[#7A7061] mr-0.5">ج.م</small>
               </div>
-              <div className="mt-3 text-[9px] text-[#7A7061] font-bold space-y-0.5">
-                <div>إيراد: {isLoading ? '...' : aptRevenue('apt-1').toLocaleString()} ج.م</div>
-                <div>عمولات: {isLoading ? '...' : aptCommission('apt-1').toLocaleString()} ج.م</div>
-                <div>مصروفات: {isLoading ? '...' : apt1Expenses.toLocaleString()} ج.م</div>
+              <div className="mt-2 text-[8px] sm:text-[10px] text-[#7A7061] font-bold space-y-0.5 leading-tight">
+                <div>إيراد: {isLoading ? '...' : aptRevenue('apt-1').toLocaleString()}</div>
+                <div>عمولات: {isLoading ? '...' : aptCommission('apt-1').toLocaleString()}</div>
+                <div>مصروفات: {isLoading ? '...' : apt1Expenses.toLocaleString()}</div>
               </div>
             </div>
 
             {/* شقة (2) */}
-            <div className={`p-6 rounded-2xl border text-center ${apt2Net >= 0 ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}>
-              <p className="text-[10px] font-black text-[#7A7061] uppercase tracking-widest mb-3">صافي ربح شقة 2 (سيتي ستارز)</p>
-              <div className={`text-3xl font-black ${apt2Net >= 0 ? 'text-green-700' : 'text-red-600'}`}>
+            <div className={`p-2.5 sm:p-5 rounded-xl sm:rounded-2xl border text-center ${apt2Net >= 0 ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}>
+              <p className="text-[9px] sm:text-[11px] font-black text-[#7A7061] mb-1.5 sm:mb-2 leading-tight">شقة 2 (سيتي ستارز)</p>
+              <div className={`text-base sm:text-2xl md:text-3xl font-black leading-tight ${apt2Net >= 0 ? 'text-green-700' : 'text-red-600'}`}>
                 {isLoading ? '...' : apt2Net.toLocaleString()}
-                <small className="text-sm font-bold text-[#7A7061] ml-1">ج.م</small>
+                <small className="text-[9px] sm:text-xs font-bold text-[#7A7061] mr-0.5">ج.م</small>
               </div>
-              <div className="mt-3 text-[9px] text-[#7A7061] font-bold space-y-0.5">
-                <div>إيراد: {isLoading ? '...' : aptRevenue('apt-2').toLocaleString()} ج.م</div>
-                <div>عمولات: {isLoading ? '...' : aptCommission('apt-2').toLocaleString()} ج.م</div>
-                <div>مصروفات: {isLoading ? '...' : apt2Expenses.toLocaleString()} ج.م</div>
+              <div className="mt-2 text-[8px] sm:text-[10px] text-[#7A7061] font-bold space-y-0.5 leading-tight">
+                <div>إيراد: {isLoading ? '...' : aptRevenue('apt-2').toLocaleString()}</div>
+                <div>عمولات: {isLoading ? '...' : aptCommission('apt-2').toLocaleString()}</div>
+                <div>مصروفات: {isLoading ? '...' : apt2Expenses.toLocaleString()}</div>
               </div>
             </div>
 
             {/* شقة (3) */}
-            <div className={`p-6 rounded-2xl border text-center ${apt3Net >= 0 ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}>
-              <p className="text-[10px] font-black text-[#7A7061] uppercase tracking-widest mb-3">صافي ربح شقة 3 (عباس الرئيسي)</p>
-              <div className={`text-3xl font-black ${apt3Net >= 0 ? 'text-green-700' : 'text-red-600'}`}>
+            <div className={`p-2.5 sm:p-5 rounded-xl sm:rounded-2xl border text-center ${apt3Net >= 0 ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}>
+              <p className="text-[9px] sm:text-[11px] font-black text-[#7A7061] mb-1.5 sm:mb-2 leading-tight">شقة 3 (عباس الرئيسي)</p>
+              <div className={`text-base sm:text-2xl md:text-3xl font-black leading-tight ${apt3Net >= 0 ? 'text-green-700' : 'text-red-600'}`}>
                 {isLoading ? '...' : apt3Net.toLocaleString()}
-                <small className="text-sm font-bold text-[#7A7061] ml-1">ج.م</small>
+                <small className="text-[9px] sm:text-xs font-bold text-[#7A7061] mr-0.5">ج.م</small>
               </div>
-              <div className="mt-3 text-[9px] text-[#7A7061] font-bold space-y-0.5">
-                <div>إيراد: {isLoading ? '...' : aptRevenue('apt-3').toLocaleString()} ج.م</div>
-                <div>عمولات: {isLoading ? '...' : aptCommission('apt-3').toLocaleString()} ج.م</div>
-                <div>مصروفات: {isLoading ? '...' : apt3Expenses.toLocaleString()} ج.م</div>
+              <div className="mt-2 text-[8px] sm:text-[10px] text-[#7A7061] font-bold space-y-0.5 leading-tight">
+                <div>إيراد: {isLoading ? '...' : aptRevenue('apt-3').toLocaleString()}</div>
+                <div>عمولات: {isLoading ? '...' : aptCommission('apt-3').toLocaleString()}</div>
+                <div>مصروفات: {isLoading ? '...' : apt3Expenses.toLocaleString()}</div>
               </div>
             </div>
           </div>
