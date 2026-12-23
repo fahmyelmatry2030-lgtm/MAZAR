@@ -2062,7 +2062,7 @@ const isUnitMatch = (b: any, unitId: string, unitTitleAr?: string) => {
                         : isMarina
                         ? `مارينا ${num}`
                         : isPs
-                        ? `${num}`
+                        ? `شقة ${num}`
                         : String(apt.id) === 'apt-1'
                         ? 'ذكي رستم'
                         : String(apt.id) === 'apt-2'
