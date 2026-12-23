@@ -2190,6 +2190,29 @@ function ReportsContent() {
               </div>
               )}
 
+              {units.some(u => u && u.id && (String(u.id).startsWith('roof-s') || u.branch === 8)) && (
+              <div className="pt-2 border-t border-[#EAE4D9]/50">
+                <div className="text-[9px] font-black text-[#5B8C7A] uppercase tracking-[0.25em] px-3 mb-2">★ Mazar Roof (36)</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {units
+                    .filter(u => u && u.id && (String(u.id).startsWith('roof-s') || u.branch === 8))
+                    .map(u => {
+                      const isActive = selectedUnit === u.id;
+                      return (
+                        <button key={u.id} onClick={() => setSelectedUnit(u.id)}
+                          className={`px-4 py-2 rounded-xl text-[10px] font-black transition-all ${
+                            isActive
+                              ? 'bg-[#5B8C7A] text-white shadow-lg shadow-[#5B8C7A]/25'
+                              : 'bg-[#EEF5F2] text-[#2F5D4E] hover:bg-[#DFECE7] border border-[#5B8C7A]/35'
+                          }`}>
+                          {u.title?.ar || u.id}
+                        </button>
+                      );
+                    })}
+                </div>
+              </div>
+              )}
+
               {units.some(u => u && u.id && (String(u.id).startsWith('marina-s') || u.branch === 9)) && (
               <div className="pt-2 border-t border-[#EAE4D9]/50">
                 <div className="text-[9px] font-black text-blue-700 uppercase tracking-[0.25em] px-3 mb-2">★ Mazar Marina (37-40)</div>
@@ -2218,7 +2241,7 @@ function ReportsContent() {
               )}
 
               {!isAkoura && units.some(u => u && u.id && u.type === 'apartment' && !String(u.id).startsWith('p-s')) && (
-              <div>
+              <div className="pt-2 border-t border-[#EAE4D9]/50">
                 <div className="text-[9px] font-black text-[#C1A68D] uppercase tracking-[0.25em] px-3 mb-2">الشقق الفندقية</div>
                 <div className="flex flex-wrap gap-1.5">
                   {units.filter(u => u && u.id && u.type === 'apartment' && !String(u.id).startsWith('p-s')).map(u => (
@@ -2230,29 +2253,6 @@ function ReportsContent() {
                       {u.title?.ar || u.id}
                     </button>
                   ))}
-                </div>
-              </div>
-              )}
-
-              {units.some(u => u && u.id && (String(u.id).startsWith('roof-s') || u.branch === 8)) && (
-              <div className="pt-2 border-t border-[#EAE4D9]/50">
-                <div className="text-[9px] font-black text-[#5B8C7A] uppercase tracking-[0.25em] px-3 mb-2">★ Mazar Roof (36)</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {units
-                    .filter(u => u && u.id && (String(u.id).startsWith('roof-s') || u.branch === 8))
-                    .map(u => {
-                      const isActive = selectedUnit === u.id;
-                      return (
-                        <button key={u.id} onClick={() => setSelectedUnit(u.id)}
-                          className={`px-4 py-2 rounded-xl text-[10px] font-black transition-all ${
-                            isActive
-                              ? 'bg-[#5B8C7A] text-white shadow-lg shadow-[#5B8C7A]/25'
-                              : 'bg-[#EEF5F2] text-[#2F5D4E] hover:bg-[#DFECE7] border border-[#5B8C7A]/35'
-                          }`}>
-                          {u.title?.ar || u.id}
-                        </button>
-                      );
-                    })}
                 </div>
               </div>
               )}
