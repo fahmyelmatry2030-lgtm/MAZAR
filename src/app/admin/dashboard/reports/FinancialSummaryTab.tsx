@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { getDbExpenses } from '@/lib/actions/db';
+import { SHOW_MAZAR_MARINA } from '@/lib/feature-flags';
 import { Calendar, TrendingUp, DollarSign, ChevronDown, ChevronUp } from 'lucide-react';
 
 const MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
@@ -200,7 +201,7 @@ export default function FinancialSummaryTab({
   }, [expenses, selectedMonth, selectedYear, isAkoura, isMohsen]);
 
   // ── Calculation Helper ──
-  const calculateEntityData = (entityKey: 'mazar12' | 'mazar-elite' | 'mazar3' | 'mazar-roof' | 'apt-1' | 'apt-2' | 'apt-3') => {
+  const calculateEntityData = (entityKey: 'mazar12' | 'mazar3' | 'mazar-elite' | 'mazar-roof' | 'mazar-marina' | 'apt-1' | 'apt-2' | 'apt-3') => {
     const entityBookings = filteredBookings.filter((b: any) => {
       const u = units.find((unit: any) => unit.id === b.apartmentId);
       if (entityKey === 'mazar-elite') {
@@ -208,6 +209,9 @@ export default function FinancialSummaryTab({
       }
       if (entityKey === 'mazar-roof') {
         return u?.branch === 8 || String(b.apartmentId || '').startsWith('roof-s');
+      }
+      if (entityKey === 'mazar-marina') {
+        return u?.branch === 9 || String(b.apartmentId || '').startsWith('marina-s');
       }
       if (entityKey === 'mazar12') {
         const isStudioId = String(b.apartmentId || '').startsWith('b1-s') || String(b.apartmentId || '').startsWith('b2-s');
@@ -224,11 +228,13 @@ export default function FinancialSummaryTab({
       const isM3 = b === 3 || String(e.unitId || '').startsWith('p-s');
       const isElite = b === 7 || String(e.unitId || '').startsWith('elite-s');
       const isRoof = b === 8 || String(e.unitId || '').startsWith('roof-s');
+      const isMarina = b === 9 || String(e.unitId || '').startsWith('marina-s');
       if (entityKey === 'mazar-elite') return isElite;
       if (entityKey === 'mazar-roof') return isRoof;
+      if (entityKey === 'mazar-marina') return isMarina;
       if (entityKey === 'mazar3') return isM3;
       if (entityKey === 'mazar12') {
-        return !isM3 && !isElite && !isRoof && (b === 1 || b === 2 || b === 12 || !e.branch);
+        return !isM3 && !isElite && !isRoof && !isMarina && (b === 1 || b === 2 || b === 12 || !e.branch);
       }
       if (entityKey === 'apt-1') return b === 4;
       if (entityKey === 'apt-2') return b === 5;
@@ -253,9 +259,10 @@ export default function FinancialSummaryTab({
   };
 
   const mazar12Data = useMemo(() => calculateEntityData('mazar12'), [filteredBookings, filteredExpenses, units]);
-  const mazarEliteData = useMemo(() => calculateEntityData('mazar-elite'), [filteredBookings, filteredExpenses, units]);
   const mazar3Data = useMemo(() => calculateEntityData('mazar3'), [filteredBookings, filteredExpenses, units]);
+  const mazarEliteData = useMemo(() => calculateEntityData('mazar-elite'), [filteredBookings, filteredExpenses, units]);
   const mazarRoofData = useMemo(() => calculateEntityData('mazar-roof'), [filteredBookings, filteredExpenses, units]);
+  const mazarMarinaData = useMemo(() => calculateEntityData('mazar-marina'), [filteredBookings, filteredExpenses, units]);
   const apt1Data = useMemo(() => calculateEntityData('apt-1'), [filteredBookings, filteredExpenses, units]);
   const apt2Data = useMemo(() => calculateEntityData('apt-2'), [filteredBookings, filteredExpenses, units]);
   const apt3Data = useMemo(() => calculateEntityData('apt-3'), [filteredBookings, filteredExpenses, units]);
@@ -264,14 +271,14 @@ export default function FinancialSummaryTab({
   const totalRevenue = useMemo(() => {
     if (isAkoura) return mazar3Data.revenue + mazarRoofData.revenue;
     if (isMohsen) return mazar12Data.revenue + mazarEliteData.revenue;
-    return mazar12Data.revenue + mazarEliteData.revenue + mazar3Data.revenue + mazarRoofData.revenue + apt1Data.revenue + apt2Data.revenue + apt3Data.revenue;
-  }, [isAkoura, isMohsen, mazar12Data, mazarEliteData, mazar3Data, mazarRoofData, apt1Data, apt2Data, apt3Data]);
+    return mazar12Data.revenue + mazar3Data.revenue + mazarEliteData.revenue + mazarRoofData.revenue + (SHOW_MAZAR_MARINA ? mazarMarinaData.revenue : 0) + apt1Data.revenue + apt2Data.revenue + apt3Data.revenue;
+  }, [isAkoura, isMohsen, mazar12Data, mazar3Data, mazarEliteData, mazarRoofData, mazarMarinaData, apt1Data, apt2Data, apt3Data]);
 
   const totalExpenses = useMemo(() => {
     if (isAkoura) return mazar3Data.expenses + mazarRoofData.expenses;
     if (isMohsen) return mazar12Data.expenses + mazarEliteData.expenses;
-    return mazar12Data.expenses + mazarEliteData.expenses + mazar3Data.expenses + mazarRoofData.expenses + apt1Data.expenses + apt2Data.expenses + apt3Data.expenses;
-  }, [isAkoura, isMohsen, mazar12Data, mazarEliteData, mazar3Data, mazarRoofData, apt1Data, apt2Data, apt3Data]);
+    return mazar12Data.expenses + mazar3Data.expenses + mazarEliteData.expenses + mazarRoofData.expenses + (SHOW_MAZAR_MARINA ? mazarMarinaData.expenses : 0) + apt1Data.expenses + apt2Data.expenses + apt3Data.expenses;
+  }, [isAkoura, isMohsen, mazar12Data, mazar3Data, mazarEliteData, mazarRoofData, mazarMarinaData, apt1Data, apt2Data, apt3Data]);
 
   const netProfit = totalRevenue - totalExpenses;
 
@@ -469,6 +476,17 @@ export default function FinancialSummaryTab({
                       {mazarRoofData.netProfit.toLocaleString()}
                     </td>
                   </tr>
+                  {/* Mazar Marina */}
+                  {SHOW_MAZAR_MARINA && (
+                  <tr className="hover:bg-[#FDFBF7] transition-colors">
+                    <td className="px-8 py-5 bg-[#FDFBF7]/40 font-black text-right">★ Mazar Marina (37 - 40)</td>
+                    <td className="px-8 py-5 text-green-600 font-black">{mazarMarinaData.revenue.toLocaleString()}</td>
+                    <td className="px-8 py-5 text-red-600 font-black">-{mazarMarinaData.expenses.toLocaleString()}</td>
+                    <td className={`px-8 py-5 font-black ${mazarMarinaData.netProfit >= 0 ? 'text-green-700' : 'text-red-500'}`}>
+                      {mazarMarinaData.netProfit.toLocaleString()}
+                    </td>
+                  </tr>
+                  )}
                   {/* Apartment 1 */}
                   <tr className="hover:bg-[#FDFBF7] transition-colors">
                     <td className="px-8 py-5 bg-[#FDFBF7]/40 font-black text-right">شقة فندقية 1</td>

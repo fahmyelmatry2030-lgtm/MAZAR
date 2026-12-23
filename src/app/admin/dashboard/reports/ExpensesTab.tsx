@@ -681,24 +681,16 @@ export default function ExpensesTab() {
                   <option value="9">★ Mazar Marina (37 - 40)</option>
                 ) : (
                   <>
-                    {!isAkoura && (
+                    {!isAkoura && <option value="12">مزار 1 و 2</option>}
+                    {!isMohsen && <option value="3">مزار 3</option>}
+                    {!isAkoura && <option value="7">★ Mazar Elite (31 - 35)</option>}
+                    {!isMohsen && <option value="8">★ Mazar Roof (36)</option>}
+                    {!isMohsen && !isAkoura && SHOW_MAZAR_MARINA && <option value="9">★ Mazar Marina (37 - 40)</option>}
+                    {!isMohsen && !isAkoura && (
                       <>
-                        <option value="12">مزار 1 و 2</option>
-                        <option value="7">★ Mazar Elite (31 - 35)</option>
-                      </>
-                    )}
-                    {!isMohsen && (
-                      <>
-                        <option value="3">مزار 3</option>
-                        <option value="8">★ Mazar Roof (36)</option>
-                        {!isAkoura && SHOW_MAZAR_MARINA && <option value="9">★ Mazar Marina (37 - 40)</option>}
-                        {!isAkoura && (
-                          <>
-                            <option value="4">شقة زكي رستم</option>
-                            <option value="5">شقة سيتي</option>
-                            <option value="6">شقة عباس الرئيسي</option>
-                          </>
-                        )}
+                        <option value="4">شقة زكي رستم</option>
+                        <option value="5">شقة سيتي</option>
+                        <option value="6">شقة عباس الرئيسي</option>
                       </>
                     )}
                   </>
@@ -1144,21 +1136,21 @@ export default function ExpensesTab() {
                 <div className="space-y-1.5">
                   <label className="text-[10px] font-black text-mazar-coffee uppercase tracking-widest opacity-70">الفرع / القسم</label>
                   <select
-                    value={editingExpense.branch || (isAkoura ? '3' : '12')}
+                    disabled={isMahmoud}
+                    value={isMahmoud ? '9' : (editingExpense.branch || (isAkoura ? '3' : '12'))}
                     onChange={e => setEditingExpense({...editingExpense, branch: e.target.value})}
-                    className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 sm:py-3 text-sm font-bold outline-none focus:border-mazar-gold focus:bg-white transition-all"
+                    className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 sm:py-3 text-sm font-bold outline-none focus:border-mazar-gold focus:bg-white transition-all disabled:opacity-75 disabled:cursor-not-allowed"
                   >
-                    {!isAkoura && (
+                    {isMahmoud ? (
+                      <option value="9">★ Mazar Marina (37 - 40)</option>
+                    ) : (
                       <>
-                        <option value="12">مزار 1 و 2</option>
-                        <option value="7">★ Mazar Elite (31 - 35)</option>
-                      </>
-                    )}
-                    {!isMohsen && (
-                      <>
-                        <option value="3">مزار 3</option>
-                        <option value="8">★ Mazar Roof (36)</option>
-                        {!isAkoura && (
+                        {!isAkoura && <option value="12">مزار 1 و 2</option>}
+                        {!isMohsen && <option value="3">مزار 3</option>}
+                        {!isAkoura && <option value="7">★ Mazar Elite (31 - 35)</option>}
+                        {!isMohsen && <option value="8">★ Mazar Roof (36)</option>}
+                        {!isMohsen && !isAkoura && SHOW_MAZAR_MARINA && <option value="9">★ Mazar Marina (37 - 40)</option>}
+                        {!isMohsen && !isAkoura && (
                           <>
                             <option value="4">شقة زكي رستم</option>
                             <option value="5">شقة سيتي</option>

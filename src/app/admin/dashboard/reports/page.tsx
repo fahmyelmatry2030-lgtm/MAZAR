@@ -1993,14 +1993,30 @@ function ReportsContent() {
                       className="w-full bg-[#FDFBF7] border border-[#EAE4D9] rounded-xl px-3 py-2 text-xs font-black text-[#2A2723] outline-none focus:border-[#C1A68D]"
                     >
                       <option value="" disabled>اختر الوحدة</option>
-                      <optgroup label="الاستديوهات الفندقية (مزار 1 و 2)">
-                        {units.filter(u => u && u.id && (String(u.id).startsWith('b1-s') || String(u.id).startsWith('b2-s') || String(u.id).startsWith('p-s'))).sort((a, b) => String(a.id || '').localeCompare(String(b.id || ''), undefined, { numeric: true })).map(u => (
+                      {units.some(u => u && u.id && String(u.id).startsWith('b1-s')) && (
+                      <optgroup label="مزار 1 (1 - 12)">
+                        {units.filter(u => u && u.id && String(u.id).startsWith('b1-s')).sort((a, b) => (parseInt(String(a.id).replace('b1-s', ''), 10) || 99) - (parseInt(String(b.id).replace('b1-s', ''), 10) || 99)).map(u => (
                           <option key={u.id} value={u.id}>{u.title?.ar || u.id}</option>
                         ))}
                       </optgroup>
-                      {!isAkoura && (
+                      )}
+                      {units.some(u => u && u.id && String(u.id).startsWith('b2-s')) && (
+                      <optgroup label="مزار 2 (13 - 24)">
+                        {units.filter(u => u && u.id && String(u.id).startsWith('b2-s')).sort((a, b) => (parseInt(String(a.id).replace('b2-s', ''), 10) || 99) - (parseInt(String(b.id).replace('b2-s', ''), 10) || 99)).map(u => (
+                          <option key={u.id} value={u.id}>{u.title?.ar || u.id}</option>
+                        ))}
+                      </optgroup>
+                      )}
+                      {units.some(u => u && u.id && String(u.id).startsWith('p-s')) && (
+                      <optgroup label="مزار 3 (25 - 30)">
+                        {units.filter(u => u && u.id && String(u.id).startsWith('p-s')).sort((a, b) => (parseInt(String(a.id).replace('p-s', ''), 10) || 99) - (parseInt(String(b.id).replace('p-s', ''), 10) || 99)).map(u => (
+                          <option key={u.id} value={u.id}>{u.title?.ar || u.id}</option>
+                        ))}
+                      </optgroup>
+                      )}
+                      {!isAkoura && units.some(u => u && u.id && (String(u.id).startsWith('elite-s') || u.branch === 7)) && (
                       <optgroup label="★ Mazar Elite (31 - 35)">
-                        {units.filter(u => u && u.id && (String(u.id).startsWith('elite-s') || u.branch === 7)).sort((a, b) => String(a.id || '').localeCompare(String(b.id || ''), undefined, { numeric: true })).map(u => (
+                        {units.filter(u => u && u.id && (String(u.id).startsWith('elite-s') || u.branch === 7)).sort((a, b) => (parseInt(String(a.id).replace('elite-s', ''), 10) || 99) - (parseInt(String(b.id).replace('elite-s', ''), 10) || 99)).map(u => (
                           <option key={u.id} value={u.id}>{u.title?.ar || u.id}</option>
                         ))}
                       </optgroup>
@@ -2014,14 +2030,14 @@ function ReportsContent() {
                       )}
                       {units.some(u => u && u.id && (String(u.id).startsWith('marina-s') || u.branch === 9)) && (
                       <optgroup label="★ Mazar Marina (37 - 40)">
-                        {units.filter(u => u && u.id && (String(u.id).startsWith('marina-s') || u.branch === 9)).sort((a, b) => String(a.id || '').localeCompare(String(b.id || ''), undefined, { numeric: true })).map(u => (
+                        {units.filter(u => u && u.id && (String(u.id).startsWith('marina-s') || u.branch === 9)).sort((a, b) => (parseInt(String(a.id).replace('marina-s', ''), 10) || 99) - (parseInt(String(b.id).replace('marina-s', ''), 10) || 99)).map(u => (
                           <option key={u.id} value={u.id}>{u.title?.ar || u.id}</option>
                         ))}
                       </optgroup>
                       )}
-                      {!isAkoura && (
-                      <optgroup label="الشقق الفندقية">
-                        {units.filter(u => u && u.id && u.type === 'apartment').sort((a, b) => String(a.id || '').localeCompare(String(b.id || ''), undefined, { numeric: true })).map(u => (
+                      {!isAkoura && units.some(u => u && u.id && u.type === 'apartment' && !String(u.id).startsWith('p-s')) && (
+                      <optgroup label="الشقق الفندقية (41 - 43)">
+                        {units.filter(u => u && u.id && u.type === 'apartment' && !String(u.id).startsWith('p-s')).sort((a, b) => String(a.id || '').localeCompare(String(b.id || ''), undefined, { numeric: true })).map(u => (
                           <option key={u.id} value={u.id}>{u.title?.ar || u.id}</option>
                         ))}
                       </optgroup>

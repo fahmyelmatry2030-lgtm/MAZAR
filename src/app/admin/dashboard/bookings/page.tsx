@@ -138,7 +138,20 @@ export default function BookingsManagement() {
                 return bIn < checkOutDate && bOut > checkInDate;
             }).map((b: any) => b.apartmentId));
     
-            const free = units.filter((a: any) => a.status === 'متاح' && !String(a.id).startsWith('s-') && !bookedIds.has(a.id));
+            const getUnitSortNum = (u: any) => {
+              const id = String(u?.id || '');
+              if (id.startsWith('b1-s')) return parseInt(id.replace('b1-s', ''), 10) || 0;
+              if (id.startsWith('b2-s')) return (parseInt(id.replace('b2-s', ''), 10) || 0) + 12;
+              if (id.startsWith('p-s')) return parseInt(id.replace('p-s', ''), 10) || 25;
+              if (id.startsWith('elite-s')) return parseInt(id.replace('elite-s', ''), 10) || 31;
+              if (id.startsWith('roof-s')) return 36;
+              if (id.startsWith('marina-s')) return parseInt(id.replace('marina-s', ''), 10) || 37;
+              if (id.startsWith('apt-')) return (parseInt(id.replace('apt-', ''), 10) || 0) + 40;
+              return 999;
+            };
+            const free = units
+              .filter((a: any) => a.status === 'متاح' && !String(a.id).startsWith('s-') && !bookedIds.has(a.id))
+              .sort((a: any, b: any) => getUnitSortNum(a) - getUnitSortNum(b));
             setAvailableAptsForBooking(free);
             const requestedIsFree = selectedBooking.apartmentId && free.some((u: any) => u.id === selectedBooking.apartmentId);
             setSelectedAptId(requestedIsFree ? selectedBooking.apartmentId : (free.length > 0 ? free[0].id : null));
