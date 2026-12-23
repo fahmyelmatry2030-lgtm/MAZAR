@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { getBookings, getSystemUnits } from '@/lib/data-init';
 import { SHOW_MAZAR_MARINA } from '@/lib/feature-flags';
 import { getDbExpenses, getDbSalaries } from '@/lib/actions/db';
-import { Calendar, TrendingUp } from 'lucide-react';
+import { Calendar, TrendingUp, ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
 import FinancialSummaryTab from '../reports/FinancialSummaryTab';
 
 const MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
@@ -196,6 +196,33 @@ export default function FinancePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [adminRole, setAdminRole] = useState<string>('');
   const [isMoamenOrMedhat, setIsMoamenOrMedhat] = useState<boolean>(false);
+  const [pageZoom, setPageZoom] = useState<number>(100);
+  const pinchStartDistRef = useRef<number | null>(null);
+  const pinchStartZoomRef = useRef<number>(100);
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length === 2) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      pinchStartDistRef.current = Math.hypot(dx, dy);
+      pinchStartZoomRef.current = pageZoom;
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (e.touches.length === 2 && pinchStartDistRef.current) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const currentDist = Math.hypot(dx, dy);
+      const scale = currentDist / pinchStartDistRef.current;
+      const nextZoom = Math.round(Math.min(150, Math.max(50, pinchStartZoomRef.current * scale)));
+      setPageZoom(nextZoom);
+    }
+  };
+
+  const handleTouchEnd = () => {
+    pinchStartDistRef.current = null;
+  };
 
 
 
@@ -467,12 +494,18 @@ export default function FinancePage() {
   const apt3Net = aptRevenue('apt-3') - aptCommission('apt-3') - apt3Expenses;
 
   return (
-    <div className="space-y-10 animate-fade-in" dir="rtl">
+    <div
+      className="space-y-10 animate-fade-in"
+      dir="rtl"
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+    >
 
       {/* ══════════ HEADER ══════════ */}
       <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
         <div>
-          <h1 className="text-4xl font-black text-[#2A2723]">
+          <h1 className="text-3xl md:text-4xl font-black text-[#2A2723]">
             {isMahmoud ? 'Mazar Marina' : isAkoura ? 'مزار (3) + Mazar Roof' : isMohsen ? 'مزار 1 و 2 + Mazar Elite' : 'الإدارة'} <span className="text-[#C1A68D]">{(isAkoura || isMahmoud) ? '— كشف الحساب' : 'المالية الشاملة'}</span>
           </h1>
           <p className="text-[#7A7061] font-bold opacity-70 text-sm mt-1">
@@ -482,23 +515,61 @@ export default function FinancePage() {
             </span>
           </p>
         </div>
-        <div className="flex gap-3 bg-white p-2 rounded-[1.5rem] border border-[#EAE4D9]/50 shadow-sm">
-          <select
-            value={selectedMonth}
-            onChange={e => setSelectedMonth(Number(e.target.value))}
-            className="bg-[#FDFBF7] border-none rounded-xl px-4 py-2 text-xs font-black outline-none"
-          >
-            {MONTHS_AR.map((m, i) => <option key={i} value={i}>{m}</option>)}
-          </select>
-          <select
-            value={selectedYear}
-            onChange={e => setSelectedYear(Number(e.target.value))}
-            className="bg-[#FDFBF7] border-none rounded-xl px-4 py-2 text-xs font-black outline-none"
-          >
-            {[2025, 2026, 2027].map(y => <option key={y} value={y}>{y}</option>)}
-          </select>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Mobile & Desktop Zoom Controls (50% - 150%) */}
+          <div className="flex items-center gap-1 bg-white px-2.5 py-2 rounded-[1.25rem] border border-[#EAE4D9]/70 shadow-sm">
+            <button
+              type="button"
+              onClick={() => setPageZoom(z => Math.max(50, z - 10))}
+              className="p-1.5 rounded-lg bg-[#FDFBF7] hover:bg-[#EAE4D9]/60 text-[#2A2723] active:scale-95 transition-all cursor-pointer"
+              title="تصغير (Zoom Out)"
+            >
+              <ZoomOut size={15} />
+            </button>
+            <span className="text-xs font-black text-[#2A2723] min-w-[40px] text-center">{pageZoom}%</span>
+            <button
+              type="button"
+              onClick={() => setPageZoom(z => Math.min(150, z + 10))}
+              className="p-1.5 rounded-lg bg-[#FDFBF7] hover:bg-[#EAE4D9]/60 text-[#2A2723] active:scale-95 transition-all cursor-pointer"
+              title="تكبير (Zoom In)"
+            >
+              <ZoomIn size={15} />
+            </button>
+            {pageZoom !== 100 && (
+              <button
+                type="button"
+                onClick={() => setPageZoom(100)}
+                className="p-1.5 rounded-lg bg-[#C1A68D]/15 text-[#9A7B5B] active:scale-95 transition-all cursor-pointer"
+                title="إعادة 100%"
+              >
+                <RotateCcw size={14} />
+              </button>
+            )}
+          </div>
+
+          <div className="flex gap-2 bg-white p-2 rounded-[1.25rem] border border-[#EAE4D9]/50 shadow-sm">
+            <select
+              value={selectedMonth}
+              onChange={e => setSelectedMonth(Number(e.target.value))}
+              className="bg-[#FDFBF7] border-none rounded-xl px-4 py-2 text-xs font-black outline-none"
+            >
+              {MONTHS_AR.map((m, i) => <option key={i} value={i}>{m}</option>)}
+            </select>
+            <select
+              value={selectedYear}
+              onChange={e => setSelectedYear(Number(e.target.value))}
+              className="bg-[#FDFBF7] border-none rounded-xl px-4 py-2 text-xs font-black outline-none"
+            >
+              {[2025, 2026, 2027].map(y => <option key={y} value={y}>{y}</option>)}
+            </select>
+          </div>
         </div>
       </header>
+
+      <div
+        className="space-y-10 transition-all duration-150"
+        style={{ zoom: pageZoom !== 100 ? pageZoom / 100 : undefined }}
+      >
 
       {/* ══════════════════════════════════════════════════════════════
           SECTION 1 ★ مزار(1) + مزار(2) — من استوديو 1 إلى 24
@@ -970,6 +1041,7 @@ export default function FinancePage() {
         />
       </div>}
 
+      </div>
     </div>
   );
 }
