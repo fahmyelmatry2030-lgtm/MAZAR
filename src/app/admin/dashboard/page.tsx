@@ -1961,13 +1961,13 @@ const isUnitMatch = (b: any, unitId: string, unitTitleAr?: string) => {
           }
 
           return (
-            <div
-              className="overflow-x-auto custom-scrollbar-horizontal pb-4 transition-all duration-300"
-              style={{
-                zoom: overviewZoom !== 100 ? overviewZoom / 100 : undefined,
-              }}
-            >
-              <table className="w-full min-w-[650px] md:min-w-[1100px] border-collapse text-right">
+            <div className="overflow-x-auto custom-scrollbar-horizontal pb-4">
+              <table
+                className="w-full min-w-[650px] md:min-w-[1100px] border-separate border-spacing-0 text-right"
+                style={{
+                  zoom: overviewZoom !== 100 && typeof window !== 'undefined' && window.innerWidth >= 1024 ? overviewZoom / 100 : undefined,
+                }}
+              >
                 <thead>
                   <tr className="bg-[#2A2723] text-white text-xs font-black">
                     <th className="px-4 py-4 text-center w-12">#</th>
@@ -1977,7 +1977,7 @@ const isUnitMatch = (b: any, unitId: string, unitTitleAr?: string) => {
                     <th className="px-4 py-4 text-center">الحالة</th>
                     <th className="px-4 py-4 text-center">حجوزات قادمة</th>
                     <th className="px-4 py-4 text-center">تاريخ خروج آخر حجز</th>
-                    <th className="lg:hidden sticky left-0 z-20 bg-[#2A2723] px-1.5 py-4 text-center w-12 shadow-[-4px_0_8px_rgba(0,0,0,0.15)]">الوحدة</th>
+                    <th className="lg:hidden sticky left-0 z-20 bg-[#2A2723] px-1 py-4 text-center w-10 max-w-[44px] text-[9px] shadow-[3px_0_8px_rgba(0,0,0,0.2)]">وحدة</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#EAE4D9]/40 text-xs">
@@ -2062,10 +2062,14 @@ const isUnitMatch = (b: any, unitId: string, unitTitleAr?: string) => {
                         : isMarina
                         ? `مارينا ${num}`
                         : isPs
-                        ? `م3 - ${num}`
-                        : isExt
-                        ? `شقة ${num - 40}`
-                        : `س ${num}`;
+                        ? `${num}`
+                        : String(apt.id) === 'apt-1'
+                        ? 'ذكي رستم'
+                        : String(apt.id) === 'apt-2'
+                        ? 'سيتي ستارز'
+                        : String(apt.id) === 'apt-3'
+                        ? 'كشري التحرير'
+                        : `${num}`;
 
                       return (
                         <tr key={apt.id} className={`${rowBg} transition-colors`}>
@@ -2273,12 +2277,12 @@ const isUnitMatch = (b: any, unitId: string, unitTitleAr?: string) => {
                             )}
                           </td>
 
-                          {/* STICKY LEFT UNIT INDICATOR (mobile/tablet horizontal scroll helper) */}
-                          <td className="lg:hidden sticky left-0 z-10 p-0 text-center shadow-[-4px_0_8px_rgba(0,0,0,0.08)]">
+                          {/* STICKY LEFT UNIT INDICATOR (locked on left edge on phone) */}
+                          <td className="lg:hidden sticky left-0 z-10 p-0 text-center w-10 max-w-[44px] shadow-[3px_0_8px_rgba(0,0,0,0.12)] border-b border-white/20">
                             <button
                               type="button"
                               onClick={() => handleUnitClick(apt)}
-                              className={`${badgeColor} w-full h-full min-h-[48px] px-1 py-2 flex items-center justify-center text-[9px] leading-tight whitespace-nowrap cursor-pointer`}
+                              className={`${badgeColor} w-full h-full min-h-[44px] px-0.5 py-1 flex items-center justify-center text-[8px] font-black leading-[1.1] text-center break-words cursor-pointer`}
                               title={apt.title?.ar || apt.id}
                             >
                               {stickyLabel}
