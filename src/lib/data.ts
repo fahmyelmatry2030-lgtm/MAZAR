@@ -1099,5 +1099,195 @@ export const units = [
     "original_price": null,
     "price": "3000",
     "updated_at": "2026-05-04T05:53:28.052+00:00"
+  },
+  {
+    "id": "elite-s31",
+    "branch": 7,
+    "type": "studio",
+    "title": {
+      "ar": "استوديو 31 (Mazar Elite)",
+      "en": "Studio 31 (Mazar Elite)"
+    },
+    "status": "متاح",
+    "housekeeping": "نظيف",
+    "next_booking": "لا يوجد",
+    "description": null,
+    "images": null,
+    "video": null,
+    "features": null,
+    "original_price": null,
+    "price": "3000",
+    "updated_at": "2026-12-23T00:00:00.000+00:00"
+  },
+  {
+    "id": "elite-s32",
+    "branch": 7,
+    "type": "studio",
+    "title": {
+      "ar": "استوديو 32 (Mazar Elite)",
+      "en": "Studio 32 (Mazar Elite)"
+    },
+    "status": "متاح",
+    "housekeeping": "نظيف",
+    "next_booking": "لا يوجد",
+    "description": null,
+    "images": null,
+    "video": null,
+    "features": null,
+    "original_price": null,
+    "price": "3000",
+    "updated_at": "2026-12-23T00:00:00.000+00:00"
+  },
+  {
+    "id": "elite-s33",
+    "branch": 7,
+    "type": "studio",
+    "title": {
+      "ar": "استوديو 33 (Mazar Elite)",
+      "en": "Studio 33 (Mazar Elite)"
+    },
+    "status": "متاح",
+    "housekeeping": "نظيف",
+    "next_booking": "لا يوجد",
+    "description": null,
+    "images": null,
+    "video": null,
+    "features": null,
+    "original_price": null,
+    "price": "3000",
+    "updated_at": "2026-12-23T00:00:00.000+00:00"
+  },
+  {
+    "id": "elite-s34",
+    "branch": 7,
+    "type": "studio",
+    "title": {
+      "ar": "استوديو 34 (Mazar Elite)",
+      "en": "Studio 34 (Mazar Elite)"
+    },
+    "status": "متاح",
+    "housekeeping": "نظيف",
+    "next_booking": "لا يوجد",
+    "description": null,
+    "images": null,
+    "video": null,
+    "features": null,
+    "original_price": null,
+    "price": "3000",
+    "updated_at": "2026-12-23T00:00:00.000+00:00"
+  },
+  {
+    "id": "elite-s35",
+    "branch": 7,
+    "type": "studio",
+    "title": {
+      "ar": "استوديو 35 (Mazar Elite)",
+      "en": "Studio 35 (Mazar Elite)"
+    },
+    "status": "متاح",
+    "housekeeping": "نظيف",
+    "next_booking": "لا يوجد",
+    "description": null,
+    "images": null,
+    "video": null,
+    "features": null,
+    "original_price": null,
+    "price": "3000",
+    "updated_at": "2026-12-23T00:00:00.000+00:00"
+  },
+  {
+    "id": "roof-s36",
+    "branch": 8,
+    "type": "studio",
+    "title": {
+      "ar": "Mazar Roof (36)",
+      "en": "Mazar Roof (36)"
+    },
+    "status": "متاح",
+    "housekeeping": "نظيف",
+    "next_booking": "لا يوجد",
+    "description": null,
+    "images": null,
+    "video": null,
+    "features": null,
+    "original_price": null,
+    "price": "3000",
+    "updated_at": "2026-12-23T00:00:00.000+00:00"
+  },
+  {
+    "id": "marina-s37",
+    "branch": 9,
+    "type": "studio",
+    "title": {
+      "ar": "استوديو 37 (Mazar Marina)",
+      "en": "Studio 37 (Mazar Marina)"
+    },
+    "status": "متاح",
+    "housekeeping": "نظيف",
+    "next_booking": "لا يوجد",
+    "description": null,
+    "images": null,
+    "video": null,
+    "features": null,
+    "original_price": null,
+    "price": "3000",
+    "updated_at": "2026-12-23T00:00:00.000+00:00"
+  },
+  {
+    "id": "marina-s38",
+    "branch": 9,
+    "type": "studio",
+    "title": {
+      "ar": "استوديو 38 (Mazar Marina)",
+      "en": "Studio 38 (Mazar Marina)"
+    },
+    "status": "متاح",
+    "housekeeping": "نظيف",
+    "next_booking": "لا يوجد",
+    "description": null,
+    "images": null,
+    "video": null,
+    "features": null,
+    "original_price": null,
+    "price": "3000",
+    "updated_at": "2026-12-23T00:00:00.000+00:00"
+  },
+  {
+    "id": "marina-s39",
+    "branch": 9,
+    "type": "studio",
+    "title": {
+      "ar": "استوديو 39 (Mazar Marina)",
+      "en": "Studio 39 (Mazar Marina)"
+    },
+    "status": "متاح",
+    "housekeeping": "نظيف",
+    "next_booking": "لا يوجد",
+    "description": null,
+    "images": null,
+    "video": null,
+    "features": null,
+    "original_price": null,
+    "price": "3000",
+    "updated_at": "2026-12-23T00:00:00.000+00:00"
+  },
+  {
+    "id": "marina-s40",
+    "branch": 9,
+    "type": "studio",
+    "title": {
+      "ar": "استوديو 40 (Mazar Marina)",
+      "en": "Studio 40 (Mazar Marina)"
+    },
+    "status": "متاح",
+    "housekeeping": "نظيف",
+    "next_booking": "لا يوجد",
+    "description": null,
+    "images": null,
+    "video": null,
+    "features": null,
+    "original_price": null,
+    "price": "3000",
+    "updated_at": "2026-12-23T00:00:00.000+00:00"
   }
 ];

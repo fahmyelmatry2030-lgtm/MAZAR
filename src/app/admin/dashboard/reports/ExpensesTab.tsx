@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { saveDbExpense, deleteDbExpense, getDbExpenses, updateDbExpense } from '@/lib/actions/db';
+import { SHOW_MAZAR_MARINA } from '@/lib/feature-flags';
 import { Pencil, Trash2, CheckCircle2, Clock } from 'lucide-react';
 
 const MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
@@ -160,10 +161,13 @@ export default function ExpensesTab() {
         setCurrentUsername(info.username || '');
         if (info.role === 'Akoura' || info.role === 'Aura' || info.role === 'Partner') {
           setNewExpense(prev => ({ ...prev, branch: '3' }));
-          setSelectedBranch('3');
+          setSelectedBranch('all');
         } else if (info.role === 'Mohsen') {
           setNewExpense(prev => ({ ...prev, branch: '12' }));
-          setSelectedBranch('12');
+          setSelectedBranch('all');
+        } else if (info.role === 'Mahmoud') {
+          setNewExpense(prev => ({ ...prev, branch: '9' }));
+          setSelectedBranch('9');
         }
       }
     } catch {}
@@ -171,6 +175,7 @@ export default function ExpensesTab() {
 
   const isAkoura = adminRole === 'Akoura' || adminRole === 'Aura' || adminRole === 'Partner';
   const isMohsen = adminRole === 'Mohsen';
+  const isMahmoud = adminRole === 'Mahmoud';
   // الاعتماد متاح حصرياً لمؤمن ومدحت فقط فقط
   const isOwner = useMemo(() => {
     const raw = typeof window !== 'undefined' ? (sessionStorage.getItem('adminInfo') || localStorage.getItem('adminInfo')) : null;
@@ -196,15 +201,10 @@ export default function ExpensesTab() {
 
   // Sync branch filter with form branch field
   useEffect(() => {
-    if (isAkoura) return; // Akoura always uses branch 3
-    if (isMohsen) {
-      setNewExpense(prev => ({ ...prev, branch: '12' }));
-      return;
-    }
     if (selectedBranch !== 'all') {
       setNewExpense(prev => ({ ...prev, branch: selectedBranch }));
     }
-  }, [selectedBranch, isAkoura, isMohsen]);
+  }, [selectedBranch]);
 
   const getBranchLabel = (branch: any) => {
     const b = parseInt(branch);
@@ -213,6 +213,9 @@ export default function ExpensesTab() {
     if (b === 4) return 'شقة زكي رستم';
     if (b === 5) return 'شقة سيتي';
     if (b === 6) return 'شقة عباس الرئيسي';
+    if (b === 7) return 'Mazar Elite';
+    if (b === 8) return 'Mazar Roof';
+    if (b === 9) return 'Mazar Marina';
     return 'مزار 1 و 2';
   };
 
@@ -224,10 +227,14 @@ export default function ExpensesTab() {
       if (typeof window !== 'undefined') {
         try {
           const info = JSON.parse(sessionStorage.getItem('adminInfo') || '{}');
-          if (['Akoura', 'Aura', 'Partner'].includes(info?.role)) {
-            cleanData = cleanData.filter((e: any) => Number(e.branch) === 3);
+          if (info?.role === 'Mahmoud') {
+            cleanData = cleanData.filter((e: any) => Number(e.branch) === 9);
+          } else if (['Akoura', 'Aura', 'Partner'].includes(info?.role)) {
+            cleanData = cleanData.filter((e: any) => [3, 8].includes(Number(e.branch)));
           } else if (info?.role === 'Mohsen') {
-            cleanData = cleanData.filter((e: any) => [1, 2, 12].includes(Number(e.branch) || 12));
+            cleanData = cleanData.filter((e: any) => [1, 2, 12, 7].includes(Number(e.branch) || 12));
+          } else if (!SHOW_MAZAR_MARINA) {
+            cleanData = cleanData.filter((e: any) => Number(e.branch) !== 9);
           }
         } catch {}
       }
@@ -318,7 +325,7 @@ export default function ExpensesTab() {
         amount: amount,
         description: newExpense.description.trim(),
         date: dateToSave,
-        branch: isMohsen ? 12 : (parseInt(newExpense.branch) || 12),
+        branch: isMahmoud ? 9 : isAkoura ? (parseInt(newExpense.branch) === 8 ? 8 : 3) : (isMohsen ? (parseInt(newExpense.branch) === 7 ? 7 : 12) : (parseInt(newExpense.branch) || 12)),
         from_entity: newExpense.from_entity.trim(),
         to_entity: newExpense.to_entity.trim(),
         ordered_by: newExpense.ordered_by.trim(),
@@ -331,7 +338,7 @@ export default function ExpensesTab() {
         amount: '',
         description: '',
         date: getDefaultDate(),
-        branch: isMohsen ? '12' : (isAkoura ? '3' : (selectedBranch !== 'all' ? selectedBranch : '12')),
+        branch: selectedBranch !== 'all' ? selectedBranch : (isAkoura ? (newExpense.branch === '8' ? '8' : '3') : (isMohsen ? (newExpense.branch === '7' ? '7' : '12') : '12')),
         from_entity: '',
         to_entity: '',
         ordered_by: '',
@@ -387,8 +394,8 @@ export default function ExpensesTab() {
         if (typeof window !== 'undefined') {
           try {
             const info = JSON.parse(sessionStorage.getItem('adminInfo') || '{}');
-            if (['Akoura', 'Aura', 'Partner'].includes(info?.role)) clean = clean.filter((e: any) => Number(e.branch) === 3);
-            else if (info?.role === 'Mohsen') clean = clean.filter((e: any) => [1, 2, 12].includes(Number(e.branch) || 12));
+            if (['Akoura', 'Aura', 'Partner'].includes(info?.role)) clean = clean.filter((e: any) => [3, 8].includes(Number(e.branch)));
+            else if (info?.role === 'Mohsen') clean = clean.filter((e: any) => [1, 2, 12, 7].includes(Number(e.branch) || 12));
           } catch {}
         }
         setExpenses(clean);
@@ -522,13 +529,16 @@ export default function ExpensesTab() {
       {/* Filters Bar & Section Tabs */}
       <div className="space-y-4">
         {/* Branch Circle Tabs (مطابقة لتقسيمة الكشكول) */}
-        {!isAkoura && !isMohsen && (
+        {!isAkoura && !isMohsen && !isMahmoud && (
           <div className="flex flex-wrap items-center gap-2.5 bg-white/90 p-3.5 rounded-3xl border border-[#EAE4D9] shadow-sm">
             <span className="text-[11px] font-black text-mazar-coffee px-2">الأقسام:</span>
             {[
               { id: 'all', label: 'الكل' },
               { id: '12', label: 'مزار 1 + مزار 2' },
               { id: '3', label: 'مزار 3' },
+              { id: '7', label: '★ Mazar Elite' },
+              { id: '8', label: '★ Mazar Roof' },
+              ...(SHOW_MAZAR_MARINA ? [{ id: '9', label: '★ Mazar Marina' }] : []),
               { id: '4', label: 'شقة زكي رستم' },
               { id: '5', label: 'شقة سيتي' },
               { id: '6', label: 'شقة عباس الرئيسي' },
@@ -553,9 +563,56 @@ export default function ExpensesTab() {
         )}
 
         {isMohsen && (
-          <div className="flex items-center gap-2.5 bg-amber-50/60 border border-amber-200/80 p-3.5 rounded-3xl shadow-sm text-xs font-black text-amber-900">
-            <span>🏢 القسم المحدد:</span>
-            <span className="bg-mazar-coffee text-mazar-gold px-4 py-1.5 rounded-full shadow-xs">مزار 1 و 2</span>
+          <div className="flex flex-wrap items-center gap-2.5 bg-amber-50/60 border border-amber-200/80 p-3.5 rounded-3xl shadow-sm text-xs font-black text-amber-900">
+            <span>🏢 الأقسام:</span>
+            {[
+              { id: 'all', label: 'الكل' },
+              { id: '12', label: 'مزار 1 و 2' },
+              { id: '7', label: '★ Mazar Elite' },
+            ].map(tab => {
+              const isActive = selectedBranch === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setSelectedBranch(tab.id)}
+                  className={`px-4 py-1.5 rounded-full transition-all border cursor-pointer ${
+                    isActive
+                      ? 'bg-mazar-coffee text-mazar-gold border-mazar-gold shadow-sm'
+                      : 'bg-white text-amber-900 border-amber-200 hover:bg-amber-100/60'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {isAkoura && (
+          <div className="flex flex-wrap items-center gap-2.5 bg-teal-50/70 border border-teal-200/80 p-3.5 rounded-3xl shadow-sm text-xs font-black text-teal-900">
+            <span>🏢 الأقسام:</span>
+            {[
+              { id: 'all', label: 'الكل' },
+              { id: '3', label: 'مزار 3' },
+              { id: '8', label: '★ Mazar Roof (36)' },
+            ].map(tab => {
+              const isActive = selectedBranch === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setSelectedBranch(tab.id)}
+                  className={`px-4 py-1.5 rounded-full transition-all border cursor-pointer ${
+                    isActive
+                      ? 'bg-[#243B35] text-[#A7F3D0] border-[#5B8C7A] shadow-sm'
+                      : 'bg-white text-teal-900 border-teal-200 hover:bg-teal-100/60'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
         )}
 
@@ -563,7 +620,7 @@ export default function ExpensesTab() {
           <div className="flex items-center gap-2">
             <span className="text-xs font-black text-[#2A2723]">القسم المختار:</span>
             <span className="text-xs font-black text-mazar-gold bg-mazar-coffee/10 px-3 py-1 rounded-xl">
-              {isMohsen ? 'مزار 1 و 2' : (selectedBranch === 'all' ? 'عرض جميع الأقسام' : getBranchLabel(selectedBranch))}
+              {selectedBranch === 'all' ? (isMohsen ? 'مزار 1 و 2 + Mazar Elite' : isAkoura ? 'مزار 3 + Mazar Roof' : 'عرض جميع الأقسام') : getBranchLabel(selectedBranch)}
             </span>
           </div>
 
@@ -619,14 +676,31 @@ export default function ExpensesTab() {
             </div>
             <div className="space-y-3 group">
               <label className="text-[10px] font-black text-mazar-coffee uppercase tracking-widest opacity-40 group-focus-within:opacity-100 transition-opacity">الفرع / القسم</label>
-              <select disabled={isAkoura || isMohsen} value={isMohsen ? '12' : newExpense.branch} onChange={e => setNewExpense({...newExpense, branch: e.target.value})} className="w-full bg-transparent border-b-2 border-gray-100 px-0 py-4 text-sm font-bold outline-none focus:border-mazar-gold transition-all cursor-pointer disabled:opacity-75 disabled:cursor-not-allowed">
-                <option value="12">مزار 1 و 2</option>
-                {!isMohsen && (
+              <select disabled={isMahmoud} value={isMahmoud ? '9' : newExpense.branch} onChange={e => setNewExpense({...newExpense, branch: e.target.value})} className="w-full bg-transparent border-b-2 border-gray-100 px-0 py-4 text-sm font-bold outline-none focus:border-mazar-gold transition-all cursor-pointer disabled:opacity-75 disabled:cursor-not-allowed">
+                {isMahmoud ? (
+                  <option value="9">★ Mazar Marina (37 - 40)</option>
+                ) : (
                   <>
-                    <option value="3">مزار 3</option>
-                    <option value="4">شقة زكي رستم</option>
-                    <option value="5">شقة سيتي</option>
-                    <option value="6">شقة عباس الرئيسي</option>
+                    {!isAkoura && (
+                      <>
+                        <option value="12">مزار 1 و 2</option>
+                        <option value="7">★ Mazar Elite (31 - 35)</option>
+                      </>
+                    )}
+                    {!isMohsen && (
+                      <>
+                        <option value="3">مزار 3</option>
+                        <option value="8">★ Mazar Roof (36)</option>
+                        {!isAkoura && SHOW_MAZAR_MARINA && <option value="9">★ Mazar Marina (37 - 40)</option>}
+                        {!isAkoura && (
+                          <>
+                            <option value="4">شقة زكي رستم</option>
+                            <option value="5">شقة سيتي</option>
+                            <option value="6">شقة عباس الرئيسي</option>
+                          </>
+                        )}
+                      </>
+                    )}
                   </>
                 )}
               </select>
@@ -1070,18 +1144,27 @@ export default function ExpensesTab() {
                 <div className="space-y-1.5">
                   <label className="text-[10px] font-black text-mazar-coffee uppercase tracking-widest opacity-70">الفرع / القسم</label>
                   <select
-                    disabled={isAkoura || isMohsen}
-                    value={isMohsen ? '12' : (editingExpense.branch || '12')}
+                    value={editingExpense.branch || (isAkoura ? '3' : '12')}
                     onChange={e => setEditingExpense({...editingExpense, branch: e.target.value})}
-                    className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 sm:py-3 text-sm font-bold outline-none focus:border-mazar-gold focus:bg-white transition-all disabled:opacity-75 disabled:cursor-not-allowed"
+                    className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 sm:py-3 text-sm font-bold outline-none focus:border-mazar-gold focus:bg-white transition-all"
                   >
-                    <option value="12">مزار 1 و 2</option>
+                    {!isAkoura && (
+                      <>
+                        <option value="12">مزار 1 و 2</option>
+                        <option value="7">★ Mazar Elite (31 - 35)</option>
+                      </>
+                    )}
                     {!isMohsen && (
                       <>
                         <option value="3">مزار 3</option>
-                        <option value="4">شقة زكي رستم</option>
-                        <option value="5">شقة سيتي</option>
-                        <option value="6">شقة عباس الرئيسي</option>
+                        <option value="8">★ Mazar Roof (36)</option>
+                        {!isAkoura && (
+                          <>
+                            <option value="4">شقة زكي رستم</option>
+                            <option value="5">شقة سيتي</option>
+                            <option value="6">شقة عباس الرئيسي</option>
+                          </>
+                        )}
                       </>
                     )}
                   </select>

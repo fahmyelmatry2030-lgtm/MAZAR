@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef, useCallback } from 'react';
+import { SHOW_MAZAR_MARINA } from '@/lib/feature-flags';
 import { getPublicSystemUnits, updateUnitDetails } from '@/lib/data-init';
 import { uploadImage } from '@/lib/actions/upload';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
@@ -34,7 +35,7 @@ export default function UnitsManagement() {
     setIsLoading(true);
     try {
       const data = await getPublicSystemUnits();
-      setAllUnits(data);
+      setAllUnits(SHOW_MAZAR_MARINA ? data : data.filter((u: any) => u.branch !== 9 && !String(u.id).startsWith('marina-s')));
     } catch (err) {
       console.error('Failed to load units:', err);
       setError('فشل تحميل الوحدات من قاعدة البيانات.');
@@ -53,6 +54,15 @@ export default function UnitsManagement() {
     }
     if (id.startsWith('b2-s')) {
       return (parseInt(id.replace('b2-s', ''), 10) || 0) + 12;
+    }
+    if (id.startsWith('elite-s')) {
+      return parseInt(id.replace('elite-s', ''), 10) || 30;
+    }
+    if (id.startsWith('roof-s')) {
+      return parseInt(id.replace('roof-s', ''), 10) || 36;
+    }
+    if (id.startsWith('marina-s')) {
+      return parseInt(id.replace('marina-s', ''), 10) || 37;
     }
     return 999;
   };

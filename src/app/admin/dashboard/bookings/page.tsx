@@ -75,14 +75,14 @@ export default function BookingsManagement() {
       : adminRole;
     
     if (currentRole === 'Akoura' || currentRole === 'Aura' || currentRole === 'Partner') {
-      // Filter bookings strictly to Mazar 3 units (apartmentId starts with p-s)
-      data = data.filter((b: any) => String(b.apartmentId || '').startsWith('p-s'));
+      // Filter bookings strictly to Mazar 3 (p-s) and Mazar Roof (roof-s)
+      data = data.filter((b: any) => String(b.apartmentId || '').startsWith('p-s') || String(b.apartmentId || '').startsWith('roof-s'));
     }
     if (currentRole === 'Mohsen') {
       const units = await getSystemUnits();
-      const mazar12Ids = new Set(
+      const mohsenUnitIds = new Set(
         units
-          .filter((unit: any) => (unit.id?.startsWith('b1-s') || unit.id?.startsWith('b2-s')) && (unit.branch === 1 || unit.branch === 2))
+          .filter((unit: any) => ((unit.id?.startsWith('b1-s') || unit.id?.startsWith('b2-s')) && (unit.branch === 1 || unit.branch === 2)) || unit.id?.startsWith('elite-s') || unit.branch === 7)
           .map((unit: any) => unit.id)
       );
       data = data.filter((b: any) => {
@@ -90,11 +90,11 @@ export default function BookingsManagement() {
         const studio = String(b.studio || '').toLowerCase().trim();
         if (aptId.startsWith('apt-') || aptId.startsWith('ext-') || aptId.startsWith('p-s') || aptId.includes('tworoom')) return false;
         if (studio.includes('شقة') || studio.includes('غرفتين') || studio.includes('شاليه') || studio.includes('مزار 3') || studio.includes('3 غرف') || studio.includes('ثلاث') || studio.includes('زكي رستم') || studio.includes('سيتي ستارز') || studio.includes('عباس')) return false;
-        if (aptId && mazar12Ids.has(aptId)) return true;
+        if (aptId && (mohsenUnitIds.has(aptId) || aptId.startsWith('elite-s'))) return true;
         const match = studio.match(/(?:استوديو|studio)\s*(\d+)/i);
         if (match) {
           const num = parseInt(match[1], 10);
-          return num >= 1 && num <= 24;
+          return (num >= 1 && num <= 24) || (num >= 31 && num <= 35);
         }
         return false;
       });
@@ -120,10 +120,10 @@ export default function BookingsManagement() {
               : adminRole;
             
             if (currentRole === 'Akoura' || currentRole === 'Aura' || currentRole === 'Partner') {
-              units = units.filter((a: any) => a.branch === 3);
+              units = units.filter((a: any) => a.branch === 3 || a.branch === 8 || String(a.id).startsWith('p-s') || String(a.id).startsWith('roof-s'));
             }
             if (currentRole === 'Mohsen') {
-              units = units.filter((a: any) => (a.id?.startsWith('b1-s') || a.id?.startsWith('b2-s')) && (a.branch === 1 || a.branch === 2));
+              units = units.filter((a: any) => ((a.id?.startsWith('b1-s') || a.id?.startsWith('b2-s')) && (a.branch === 1 || a.branch === 2)) || a.id?.startsWith('elite-s') || a.branch === 7);
             }
 
             const confirmedStatuses = ['approved', 'مؤكد', 'مؤكد/دخول', 'مغادر/تنظيف', 'مغادر/تم'];

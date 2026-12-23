@@ -833,6 +833,7 @@ export async function verifyAdminAuth(username: string, pass: string) {
       admin: { username: 'Admin', name: 'Admin', role: 'Admin', password: 'Admin220' },
       moderator: { username: 'Moderator', name: 'Moderator', role: 'Moderator', password: 'Moderator90' },
       mohsen: { username: 'Mohsen', name: 'محسن (مزار 1 و 2)', role: 'Mohsen', password: 'Mohsen55' },
+      mahmoud: { username: 'Mahmoud', name: 'محمود (Mazar Marina)', role: 'Mahmoud', password: 'Mahmoud50' },
       akoura: { username: 'Akoura', name: 'أكورة (مزار 3)', role: 'Akoura', password: 'akoura2026' },
       aura: { username: 'Akoura', name: 'أكورة (مزار 3)', role: 'Akoura', password: 'akoura2026' },
       koura: { username: 'Akoura', name: 'أكورة (مزار 3)', role: 'Akoura', password: 'akoura2026' },
@@ -956,19 +957,32 @@ export async function deleteDbAdmin(id: string) {
 // --- TRANSLATIONS (CMS) ---
 import initialTranslations from '@/data/translations.json';
 
-export async function getDbTranslations() {
-  const supabase = getSupabaseServerClient();
-  if (!supabase) return null; // Return null instead of old fallback
+let cachedTranslations: CacheEntry<any> | null = null;
+const TRANSLATIONS_CACHE_TTL_MS = 60000; // 60 seconds
 
-  const { data, error } = await supabase.from('translations').select('data').eq('id', 1).single();
-  if (error || !data?.data) {
-    if (error && error.code !== 'PGRST116') {
-      console.error('Error reading translations:', error);
-      return null; // Fail fast on real errors
-    }
-    return initialTranslations; // Only fallback if DB is empty but connected
+export async function getDbTranslations(forceFresh?: boolean) {
+  if (!forceFresh && cachedTranslations && (Date.now() - cachedTranslations.timestamp < TRANSLATIONS_CACHE_TTL_MS)) {
+    return cachedTranslations.data;
   }
-  return data.data;
+
+  try {
+    const supabase = getSupabaseServerClient();
+    if (!supabase) return cachedTranslations?.data || null;
+
+    const { data, error } = await supabase.from('translations').select('data').eq('id', 1).single();
+    if (error || !data?.data) {
+      if (error && error.code !== 'PGRST116') {
+        console.warn('⚠️ Warning reading translations:', error.message || error.code || 'Transient DB error');
+        return cachedTranslations?.data || null;
+      }
+      return initialTranslations;
+    }
+    cachedTranslations = { data: data.data, timestamp: Date.now() };
+    return data.data;
+  } catch (err: any) {
+    console.warn('⚠️ Exception reading translations:', err?.message || 'Network error');
+    return cachedTranslations?.data || null;
+  }
 }
 
 export async function updateDbTranslations(newTranslations: any) {
@@ -983,6 +997,7 @@ export async function updateDbTranslations(newTranslations: any) {
       .from('translations')
       .upsert({ id: 1, data: newTranslations, updated_at: new Date().toISOString() });
     if (error) throw error;
+    cachedTranslations = { data: newTranslations, timestamp: Date.now() };
     return { success: true };
   } catch (error) {
     console.error('Error updating translations:', error);

@@ -61,7 +61,7 @@ export default function AdminDashboardLayout({ children }: { children: React.Rea
       try {
         const info = JSON.parse(sessionStorage.getItem('adminInfo') || '{}');
         if (['Akoura', 'Aura', 'Partner'].includes(info?.role)) {
-          roleFilteredBookings = bookings.filter((b: any) => String(b.apartmentId || '').startsWith('p-s'));
+          roleFilteredBookings = bookings.filter((b: any) => String(b.apartmentId || '').startsWith('p-s') || String(b.apartmentId || '').startsWith('roof-s'));
         }
       } catch {}
     }
@@ -113,9 +113,10 @@ export default function AdminDashboardLayout({ children }: { children: React.Rea
       const isAdmin = role === 'Admin';
       const isModerator = role === 'Moderator';
       const isMohsen = role === 'Mohsen';
+      const isMahmoud = role === 'Mahmoud';
       const isMedhatOrMoamen = ['medhat', 'mo2men'].includes((info?.username || '').toLowerCase()) || ['مدحت', 'مؤمن'].some(n => (info?.name || '').includes(n));
 
-      if (pathname === '/admin/dashboard/whatsapp' && !isMedhatOrMoamen) {
+      if ((pathname === '/admin/dashboard/whatsapp' || pathname === '/admin/dashboard/admins') && !isMedhatOrMoamen) {
         setIsAuthorized(false);
         router.push('/admin/dashboard');
         return;
@@ -126,6 +127,7 @@ export default function AdminDashboardLayout({ children }: { children: React.Rea
       const restrictedForAdmin = ['/admin/dashboard/finance'];
       const moderatorAllowed = ['/admin/dashboard', '/admin/dashboard/bookings', '/admin/dashboard/units', '/admin/dashboard/custody', '/admin/dashboard/tasks'];
       const mohsenAllowed = ['/admin/dashboard', '/admin/dashboard/finance', '/admin/dashboard/reports'];
+      const mahmoudAllowed = ['/admin/dashboard', '/admin/dashboard/finance', '/admin/dashboard/reports'];
       const restrictedForAkoura = [
         '/admin/dashboard/units',
         '/admin/dashboard/hr/staff',
@@ -168,6 +170,12 @@ export default function AdminDashboardLayout({ children }: { children: React.Rea
       }
 
       if (isMohsen && !mohsenAllowed.includes(pathname)) {
+        setIsAuthorized(false);
+        router.push('/admin/dashboard');
+        return;
+      }
+
+      if (isMahmoud && !mahmoudAllowed.includes(pathname)) {
         setIsAuthorized(false);
         router.push('/admin/dashboard');
         return;
@@ -255,7 +263,7 @@ export default function AdminDashboardLayout({ children }: { children: React.Rea
   if (pathname === '/admin/login') return <>{children}</>;
 
   const menuItems = [
-    { name: 'الاستعراض العام', href: '/admin/dashboard', icon: '📊', roles: ['Owner', 'Admin', 'Moderator', 'Mohsen', 'Super Admin', 'مدير الحجوزات', 'مدير الوحدات', 'Akoura', 'Aura'] },
+    { name: 'الاستعراض العام', href: '/admin/dashboard', icon: '📊', roles: ['Owner', 'Admin', 'Moderator', 'Mohsen', 'Mahmoud', 'Super Admin', 'مدير الحجوزات', 'مدير الوحدات', 'Akoura', 'Aura'] },
     { name: 'العهدة', href: '/admin/dashboard/custody', icon: '📦', roles: ['Owner', 'Admin', 'Moderator', 'Super Admin', 'Akoura', 'Aura'] },
     { name: 'طلبات الحجز', href: '/admin/dashboard/bookings', icon: '📩', roles: ['Owner', 'Admin', 'Moderator', 'Super Admin', 'مدير الحجوزات', 'Akoura', 'Aura'] },
     { name: 'إدارة الوحدات', href: '/admin/dashboard/units', icon: '🏢', roles: ['Owner', 'Admin', 'Moderator', 'Super Admin', 'مدير الوحدات'] },
@@ -263,11 +271,11 @@ export default function AdminDashboardLayout({ children }: { children: React.Rea
     ...((['medhat', 'mo2men'].includes(adminUsername.toLowerCase()) || ['مدحت', 'مؤمن'].some(n => adminName.includes(n))) ? [{ name: 'ردود الواتساب', href: '/admin/dashboard/whatsapp', icon: '💬', roles: ['Owner', 'Admin', 'Super Admin', 'Moderator'] }] : []),
     { name: 'الموظفين', href: '/admin/dashboard/hr/staff', icon: '👥', roles: ['Owner', 'Admin', 'Super Admin'] },
     { name: 'إدارة المحتوى', href: '/admin/dashboard/content', icon: '📝', roles: ['Owner', 'Admin', 'Super Admin'] },
-    { name: 'المصروفات', href: '/admin/dashboard/reports', icon: '💰', roles: ['Owner', 'Admin', 'Super Admin', 'Mohsen', 'Akoura', 'Aura'] },
+    { name: 'المصروفات', href: '/admin/dashboard/reports', icon: '💰', roles: ['Owner', 'Admin', 'Super Admin', 'Mohsen', 'Mahmoud', 'Akoura', 'Aura'] },
     { name: 'الخزنة', href: '/admin/dashboard/treasury', icon: '🔐', roles: ['Owner', 'Admin'] },
     { name: 'قائمة المهام', href: '/admin/dashboard/tasks', icon: '📋', roles: ['Owner', 'Admin', 'Super Admin', 'Moderator'] },
-    { name: 'كشف الحساب الشهري', href: '/admin/dashboard/finance', icon: '🏛️', roles: ['Owner', 'Mohsen', 'Super Admin', 'Akoura', 'Aura'] },
-    { name: 'فريق الإدارة', href: '/admin/dashboard/admins', icon: '👥', roles: ['Owner', 'Admin', 'Super Admin'] },
+    { name: 'كشف الحساب الشهري', href: '/admin/dashboard/finance', icon: '🏛️', roles: ['Owner', 'Mohsen', 'Mahmoud', 'Super Admin', 'Akoura', 'Aura'] },
+    ...((['medhat', 'mo2men'].includes(adminUsername.toLowerCase()) || ['مدحت', 'مؤمن'].some(n => adminName.includes(n))) ? [{ name: 'فريق الإدارة', href: '/admin/dashboard/admins', icon: '👥', roles: ['Owner', 'Admin', 'Super Admin'] }] : []),
   ].filter(item => item.roles.includes(adminRole as string));
 
 
@@ -470,7 +478,7 @@ export default function AdminDashboardLayout({ children }: { children: React.Rea
                   <div className="text-xs font-black text-[#2A2723]">{adminName}</div>
                   <div className="text-[10px] text-[#C1A68D] uppercase font-black">{adminRole}</div>
                 </div>
-                {(adminRole === 'Owner' || adminRole === 'Admin' || adminRole === 'Super Admin') && (
+                {(['medhat', 'mo2men'].includes(adminUsername.toLowerCase()) || ['مدحت', 'مؤمن'].some(n => adminName.includes(n))) && (
                   <Link
                     href="/admin/dashboard/admins"
                     onClick={() => setShowProfile(false)}

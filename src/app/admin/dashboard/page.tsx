@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { getBookings, getSystemUnits } from '@/lib/data-init';
+import { SHOW_MAZAR_MARINA } from '@/lib/feature-flags';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 import { updateDbBookingStatus, updateDbUnitDetails, deleteDbBooking, deleteAllPendingDbBookings, getDbTodos, saveDbTodo, updateDbTodoStatus, deleteDbTodo, getDbCustomerNotes } from '@/lib/actions/db';
 import CustomerProfileModal from '@/components/CustomerProfileModal';
@@ -126,35 +127,44 @@ export default function DashboardOverview() {
     const isCurrentAkoura = currentRole === 'Akoura' || currentRole === 'Aura';
     const isCurrentPartner = currentRole === 'Partner';
     const isCurrentMohsen = currentRole === 'Mohsen';
+    const isCurrentMahmoud = currentRole === 'Mahmoud';
 
-    if (isCurrentPartner || isCurrentAkoura) {
-      apts = apts.filter((u: any) => u.branch === 3);
-      const branch3Ids = apts.map((u: any) => u.id);
-      bookings = bookings.filter((b: any) => branch3Ids.includes(b.apartmentId) || String(b.apartmentId || '').startsWith('p-s'));
+    if (isCurrentMahmoud) {
+      apts = apts.filter((u: any) => u.branch === 9 || String(u.id).startsWith('marina-s'));
+      const marinaIds = apts.map((u: any) => u.id);
+      bookings = bookings.filter((b: any) => marinaIds.includes(b.apartmentId) || String(b.apartmentId || '').startsWith('marina-s'));
+    } else if (isCurrentPartner || isCurrentAkoura) {
+      apts = apts.filter((u: any) => u.branch === 3 || u.branch === 8 || String(u.id).startsWith('p-s') || String(u.id).startsWith('roof-s'));
+      const branchIds = apts.map((u: any) => u.id);
+      bookings = bookings.filter((b: any) => branchIds.includes(b.apartmentId) || String(b.apartmentId || '').startsWith('p-s') || String(b.apartmentId || '').startsWith('roof-s'));
     } else if (isCurrentMohsen) {
-      // Mohsen ONLY has Mazar 1 & 2 Studios (b1-s1..12 and b2-s1..12)
+      // Mohsen has Mazar 1 & 2 Studios (b1-s1..12, b2-s1..12) + Mazar Elite (elite-s31..35)
       apts = apts.filter((u: any) => {
         const id = String(u.id || '').toLowerCase();
-        return (id.startsWith('b1-s') || id.startsWith('b2-s')) && (u.branch === 1 || u.branch === 2);
+        return ((id.startsWith('b1-s') || id.startsWith('b2-s')) && (u.branch === 1 || u.branch === 2)) || id.startsWith('elite-s') || u.branch === 7;
       });
-      const mazar12Ids = new Set(apts.map((u: any) => u.id));
+      const mohsenIds = new Set(apts.map((u: any) => u.id));
       bookings = bookings.filter((b: any) => {
         const aptId = String(b.apartmentId || b.apartment_id || '').toLowerCase().trim();
         const studio = String(b.studio || '').toLowerCase().trim();
         // Strict exclusions: apartments, two-room, branch 3, chalets, luxury apts
         if (aptId.startsWith('apt-') || aptId.startsWith('ext-') || aptId.startsWith('p-s') || aptId.includes('tworoom')) return false;
         if (studio.includes('شقة') || studio.includes('غرفتين') || studio.includes('شاليه') || studio.includes('مزار 3') || studio.includes('3 غرف') || studio.includes('ثلاث') || studio.includes('زكي رستم') || studio.includes('سيتي ستارز') || studio.includes('عباس')) return false;
-        if (aptId && mazar12Ids.has(aptId)) return true;
+        if (aptId && (mohsenIds.has(aptId) || aptId.startsWith('elite-s'))) return true;
         const match = studio.match(/(?:استوديو|studio)\s*(\d+)/i);
         if (match) {
           const num = parseInt(match[1], 10);
-          if (num >= 1 && num <= 24) return true;
+          if ((num >= 1 && num <= 24) || (num >= 31 && num <= 35)) return true;
         }
         return false;
       });
     }
 
-    apts = apts.filter((u: any) => !['s-single', 's-double', 's-triple', 's-tworoom'].includes(u.id));
+    apts = apts.filter((u: any) => {
+      if (['s-single', 's-double', 's-triple', 's-tworoom'].includes(u.id)) return false;
+      if (!SHOW_MAZAR_MARINA && !isCurrentMahmoud && (u.branch === 9 || String(u.id).startsWith('marina-s'))) return false;
+      return true;
+    });
     setUnits(apts);
 
     const targetDateStr = selectedDate;
@@ -204,6 +214,24 @@ const isUnitMatch = (b: any, unitId: string, unitTitleAr?: string) => {
   if (targetId.startsWith('p-s')) {
     const num = targetId.replace('p-s', '');
     const aliases = [`p-s${num}`, `س ${num}`, `س${num}`, `شقة غرفتين (${num})`, `${num}`];
+    if (aliases.some(a => bAptId === a.toLowerCase() || bStudio === a.toLowerCase())) return true;
+  }
+
+  if (targetId.startsWith('elite-s')) {
+    const num = targetId.replace('elite-s', '');
+    const aliases = [`elite-s${num}`, `استوديو ${num}`, `استوديو ${num} (mazar elite)`, `studio ${num}`, `س ${num}`, `س${num}`];
+    if (aliases.some(a => bAptId === a.toLowerCase() || bStudio === a.toLowerCase())) return true;
+  }
+
+  if (targetId.startsWith('roof-s')) {
+    const num = targetId.replace('roof-s', '');
+    const aliases = [`roof-s${num}`, `mazar roof (${num})`, `mazar roof`, `مزار روف`, `استوديو ${num}`, `روف ${num}`];
+    if (aliases.some(a => bAptId === a.toLowerCase() || bStudio === a.toLowerCase())) return true;
+  }
+
+  if (targetId.startsWith('marina-s')) {
+    const num = targetId.replace('marina-s', '');
+    const aliases = [`marina-s${num}`, `استوديو ${num} (mazar marina)`, `mazar marina`, `مزار مارينا`, `استوديو ${num}`, `مارينا ${num}`];
     if (aliases.some(a => bAptId === a.toLowerCase() || bStudio === a.toLowerCase())) return true;
   }
 
@@ -1953,7 +1981,10 @@ const isUnitMatch = (b: any, unitId: string, unitTitleAr?: string) => {
                         if (id.startsWith('b1-s')) return parseInt(id.replace('b1-s',''),10);
                         if (id.startsWith('b2-s')) return parseInt(id.replace('b2-s',''),10)+12;
                         if (id.startsWith('p-s')) return parseInt(id.replace('p-s',''),10);
-                        if (id.startsWith('apt-')) return parseInt(id.replace('apt-',''),10)+30;
+                        if (id.startsWith('elite-s')) return parseInt(id.replace('elite-s',''),10);
+                        if (id.startsWith('roof-s')) return 36;
+                        if (id.startsWith('marina-s')) return parseInt(id.replace('marina-s',''),10);
+                        if (id.startsWith('apt-')) return parseInt(id.replace('apt-',''),10)+40;
                         return 999;
                       };
                       return n(a) - n(b);
@@ -1962,6 +1993,9 @@ const isUnitMatch = (b: any, unitId: string, unitTitleAr?: string) => {
                       const isB1 = String(apt.id).startsWith('b1-s');
                       const isB2 = String(apt.id).startsWith('b2-s');
                       const isPs = String(apt.id).startsWith('p-s');
+                      const isElite = String(apt.id).startsWith('elite-s');
+                      const isRoof = String(apt.id).startsWith('roof-s');
+                      const isMarina = String(apt.id).startsWith('marina-s');
                       const isExt = String(apt.id).startsWith('apt-');
 
                       const num = isB1 
@@ -1970,27 +2004,49 @@ const isUnitMatch = (b: any, unitId: string, unitTitleAr?: string) => {
                            ? parseInt(apt.id.replace('b2-s',''),10)+12 
                            : isPs 
                              ? parseInt(apt.id.replace('p-s',''),10) 
-                             : isExt
-                               ? parseInt(apt.id.replace('apt-',''),10)
-                               : 0;
+                             : isElite
+                               ? parseInt(apt.id.replace('elite-s',''),10)
+                               : isRoof
+                                 ? parseInt(apt.id.replace('roof-s',''),10)
+                                 : isMarina
+                                   ? parseInt(apt.id.replace('marina-s',''),10)
+                                   : isExt
+                                     ? parseInt(apt.id.replace('apt-',''),10)+40
+                                     : 0;
 
-                      // 1) 24 Studios (Units 1 - 24): Soft Light Cream Beige
-                      // 2) 6 Two-room Apartments (Units 25 - 30): Slightly Darker Warm Beige
-                      // 3) 3 External Apartments: Muted Soft Café Light
-                      const isStudio24 = isB1 || isB2 || (num >= 1 && num <= 24 && !isPs && !isExt);
-                      const isApt6 = isPs || (num >= 25 && num <= 30 && !isExt);
+                      // Exact order & progressive tones:
+                      // 1) Mazar 1 & 2 (1 - 24): Light Cream Beige
+                      // 2) Mazar 3 (25 - 30): Warm Beige
+                      // 3) Mazar Elite (31 - 35): Rich Warm Sand
+                      // 4) Mazar Roof (36): Distinct Calm Sage-Teal
+                      // 5) Mazar Marina (37 - 40): Soft Sky-Blue (when enabled)
+                      // 6) External Apartments (41 - 43): Soft Muted Café
+                      const isStudio24 = isB1 || isB2 || (num >= 1 && num <= 24 && !isPs && !isExt && !isElite && !isRoof && !isMarina);
+                      const isApt6 = isPs || (num >= 25 && num <= 30 && !isExt && !isElite && !isRoof && !isMarina);
 
-                      const rowBg = isStudio24
+                      const rowBg = isRoof
+                        ? 'bg-[#EEF5F2] hover:bg-[#E1EFEA] border-r-4 border-r-[#5B8C7A]'
+                        : isMarina
+                        ? 'bg-[#EFF6FF] hover:bg-[#DBEAFE] border-r-4 border-r-[#3B82F6]'
+                        : isElite
+                        ? 'bg-[#E5D7C4] hover:bg-[#DBCAAD] border-r-4 border-r-[#8C6D53]'
+                        : isStudio24
                         ? 'bg-[#FAF6F0] hover:bg-[#F4ECE2] border-r-4 border-r-[#C1A68D]'
                         : isApt6
                         ? 'bg-[#EFE6D8] hover:bg-[#E6DAC7] border-r-4 border-r-[#A3866A]'
-                        : 'bg-[#E2D4C3] hover:bg-[#D7C6B2] border-r-4 border-r-[#8C6D53]';
+                        : 'bg-[#DCD0C0] hover:bg-[#D1C1AE] border-r-4 border-r-[#755B45]';
 
-                      const badgeColor = isStudio24
+                      const badgeColor = isRoof
+                        ? 'bg-[#5B8C7A] text-white font-black shadow-sm'
+                        : isMarina
+                        ? 'bg-[#3B82F6] text-white font-black shadow-sm'
+                        : isElite
+                        ? 'bg-[#8C6D53] text-white font-black shadow-sm'
+                        : isStudio24
                         ? 'bg-[#C1A68D] text-white font-black shadow-sm'
                         : isApt6
                         ? 'bg-[#A3866A] text-white font-black shadow-sm'
-                        : 'bg-[#8C6D53] text-white font-black shadow-sm';
+                        : 'bg-[#755B45] text-white font-black shadow-sm';
 
                       return (
                         <tr key={apt.id} className={`${rowBg} transition-colors`}>

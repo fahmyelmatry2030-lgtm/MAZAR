@@ -112,10 +112,10 @@ export default function FinancialSummaryTab({
 
         const u = units.find((unit: any) => unit.id === b.apartmentId);
         if (isAkoura) {
-          return u?.branch === 3 || String(b.apartmentId).startsWith('p-s');
+          return u?.branch === 3 || String(b.apartmentId).startsWith('p-s') || u?.branch === 8 || String(b.apartmentId).startsWith('roof-s');
         }
         if (isMohsen) {
-          return (u?.branch === 1 || u?.branch === 2 || !u?.branch) && (String(b.apartmentId).startsWith('b1-s') || String(b.apartmentId).startsWith('b2-s'));
+          return ((u?.branch === 1 || u?.branch === 2 || !u?.branch) && (String(b.apartmentId).startsWith('b1-s') || String(b.apartmentId).startsWith('b2-s'))) || u?.branch === 7 || String(b.apartmentId).startsWith('elite-s');
         }
         return true;
       });
@@ -128,11 +128,11 @@ export default function FinancialSummaryTab({
         if (parsed.month !== m || parsed.year !== activeYear) return false;
 
         if (isAkoura) {
-          return Number(e.branch) === 3 || String(e.unitId || '').startsWith('p-s');
+          return Number(e.branch) === 3 || String(e.unitId || '').startsWith('p-s') || Number(e.branch) === 8 || String(e.unitId || '').startsWith('roof-s');
         }
         if (isMohsen) {
           const b = parseInt(e.branch) || 12;
-          return b === 1 || b === 2 || b === 12;
+          return b === 1 || b === 2 || b === 12 || b === 7;
         }
         return true;
       });
@@ -200,9 +200,15 @@ export default function FinancialSummaryTab({
   }, [expenses, selectedMonth, selectedYear, isAkoura, isMohsen]);
 
   // ── Calculation Helper ──
-  const calculateEntityData = (entityKey: 'mazar12' | 'mazar3' | 'apt-1' | 'apt-2' | 'apt-3') => {
+  const calculateEntityData = (entityKey: 'mazar12' | 'mazar-elite' | 'mazar3' | 'mazar-roof' | 'apt-1' | 'apt-2' | 'apt-3') => {
     const entityBookings = filteredBookings.filter((b: any) => {
       const u = units.find((unit: any) => unit.id === b.apartmentId);
+      if (entityKey === 'mazar-elite') {
+        return u?.branch === 7 || String(b.apartmentId || '').startsWith('elite-s');
+      }
+      if (entityKey === 'mazar-roof') {
+        return u?.branch === 8 || String(b.apartmentId || '').startsWith('roof-s');
+      }
       if (entityKey === 'mazar12') {
         const isStudioId = String(b.apartmentId || '').startsWith('b1-s') || String(b.apartmentId || '').startsWith('b2-s');
         return isStudioId || (u?.type === 'studio' && (u?.branch === 1 || u?.branch === 2 || u?.branch === 12 || !u?.branch));
@@ -216,9 +222,13 @@ export default function FinancialSummaryTab({
     const entityExpensesList = filteredExpenses.filter((e: any) => {
       const b = parseInt(e.branch) || 12;
       const isM3 = b === 3 || String(e.unitId || '').startsWith('p-s');
+      const isElite = b === 7 || String(e.unitId || '').startsWith('elite-s');
+      const isRoof = b === 8 || String(e.unitId || '').startsWith('roof-s');
+      if (entityKey === 'mazar-elite') return isElite;
+      if (entityKey === 'mazar-roof') return isRoof;
       if (entityKey === 'mazar3') return isM3;
       if (entityKey === 'mazar12') {
-        return !isM3 && (b === 1 || b === 2 || b === 12 || !e.branch);
+        return !isM3 && !isElite && !isRoof && (b === 1 || b === 2 || b === 12 || !e.branch);
       }
       if (entityKey === 'apt-1') return b === 4;
       if (entityKey === 'apt-2') return b === 5;
@@ -243,23 +253,25 @@ export default function FinancialSummaryTab({
   };
 
   const mazar12Data = useMemo(() => calculateEntityData('mazar12'), [filteredBookings, filteredExpenses, units]);
+  const mazarEliteData = useMemo(() => calculateEntityData('mazar-elite'), [filteredBookings, filteredExpenses, units]);
   const mazar3Data = useMemo(() => calculateEntityData('mazar3'), [filteredBookings, filteredExpenses, units]);
+  const mazarRoofData = useMemo(() => calculateEntityData('mazar-roof'), [filteredBookings, filteredExpenses, units]);
   const apt1Data = useMemo(() => calculateEntityData('apt-1'), [filteredBookings, filteredExpenses, units]);
   const apt2Data = useMemo(() => calculateEntityData('apt-2'), [filteredBookings, filteredExpenses, units]);
   const apt3Data = useMemo(() => calculateEntityData('apt-3'), [filteredBookings, filteredExpenses, units]);
 
   // Grand Totals
   const totalRevenue = useMemo(() => {
-    if (isAkoura) return mazar3Data.revenue;
-    if (isMohsen) return mazar12Data.revenue;
-    return mazar12Data.revenue + mazar3Data.revenue + apt1Data.revenue + apt2Data.revenue + apt3Data.revenue;
-  }, [isAkoura, isMohsen, mazar12Data, mazar3Data, apt1Data, apt2Data, apt3Data]);
+    if (isAkoura) return mazar3Data.revenue + mazarRoofData.revenue;
+    if (isMohsen) return mazar12Data.revenue + mazarEliteData.revenue;
+    return mazar12Data.revenue + mazarEliteData.revenue + mazar3Data.revenue + mazarRoofData.revenue + apt1Data.revenue + apt2Data.revenue + apt3Data.revenue;
+  }, [isAkoura, isMohsen, mazar12Data, mazarEliteData, mazar3Data, mazarRoofData, apt1Data, apt2Data, apt3Data]);
 
   const totalExpenses = useMemo(() => {
-    if (isAkoura) return mazar3Data.expenses;
-    if (isMohsen) return mazar12Data.expenses;
-    return mazar12Data.expenses + mazar3Data.expenses + apt1Data.expenses + apt2Data.expenses + apt3Data.expenses;
-  }, [isAkoura, isMohsen, mazar12Data, mazar3Data, apt1Data, apt2Data, apt3Data]);
+    if (isAkoura) return mazar3Data.expenses + mazarRoofData.expenses;
+    if (isMohsen) return mazar12Data.expenses + mazarEliteData.expenses;
+    return mazar12Data.expenses + mazarEliteData.expenses + mazar3Data.expenses + mazarRoofData.expenses + apt1Data.expenses + apt2Data.expenses + apt3Data.expenses;
+  }, [isAkoura, isMohsen, mazar12Data, mazarEliteData, mazar3Data, mazarRoofData, apt1Data, apt2Data, apt3Data]);
 
   const netProfit = totalRevenue - totalExpenses;
 
@@ -400,15 +412,25 @@ export default function FinancialSummaryTab({
             </thead>
             <tbody className="text-sm font-bold divide-y divide-[#EAE4D9]/30 text-center">
               {isMohsen ? (
-                /* Mohsen View: Only Mazar 1 & 2 */
-                <tr className="hover:bg-[#FDFBF7] transition-colors">
-                  <td className="px-8 py-5 bg-[#FDFBF7]/40 font-black text-right">مزار 1 و 2</td>
-                  <td className="px-8 py-5 text-green-600 font-black">{mazar12Data.revenue.toLocaleString()}</td>
-                  <td className="px-8 py-5 text-red-600 font-black">-{mazar12Data.expenses.toLocaleString()}</td>
-                  <td className={`px-8 py-5 font-black ${mazar12Data.netProfit >= 0 ? 'text-green-700' : 'text-red-500'}`}>
-                    {mazar12Data.netProfit.toLocaleString()}
-                  </td>
-                </tr>
+                /* Mohsen View: Mazar 1 & 2 + Mazar Elite */
+                <>
+                  <tr className="hover:bg-[#FDFBF7] transition-colors">
+                    <td className="px-8 py-5 bg-[#FDFBF7]/40 font-black text-right">مزار 1 و 2</td>
+                    <td className="px-8 py-5 text-green-600 font-black">{mazar12Data.revenue.toLocaleString()}</td>
+                    <td className="px-8 py-5 text-red-600 font-black">-{mazar12Data.expenses.toLocaleString()}</td>
+                    <td className={`px-8 py-5 font-black ${mazar12Data.netProfit >= 0 ? 'text-green-700' : 'text-red-500'}`}>
+                      {mazar12Data.netProfit.toLocaleString()}
+                    </td>
+                  </tr>
+                  <tr className="hover:bg-[#FDFBF7] transition-colors">
+                    <td className="px-8 py-5 bg-[#FDFBF7]/40 font-black text-right">★ Mazar Elite (31 - 35)</td>
+                    <td className="px-8 py-5 text-green-600 font-black">{mazarEliteData.revenue.toLocaleString()}</td>
+                    <td className="px-8 py-5 text-red-600 font-black">-{mazarEliteData.expenses.toLocaleString()}</td>
+                    <td className={`px-8 py-5 font-black ${mazarEliteData.netProfit >= 0 ? 'text-green-700' : 'text-red-500'}`}>
+                      {mazarEliteData.netProfit.toLocaleString()}
+                    </td>
+                  </tr>
+                </>
               ) : !isAkoura ? (
                 <>
                   {/* Mazar 1 & 2 */}
@@ -427,6 +449,24 @@ export default function FinancialSummaryTab({
                     <td className="px-8 py-5 text-red-600 font-black">-{mazar3Data.expenses.toLocaleString()}</td>
                     <td className={`px-8 py-5 font-black ${mazar3Data.netProfit >= 0 ? 'text-green-700' : 'text-red-500'}`}>
                       {mazar3Data.netProfit.toLocaleString()}
+                    </td>
+                  </tr>
+                  {/* Mazar Elite */}
+                  <tr className="hover:bg-[#FDFBF7] transition-colors">
+                    <td className="px-8 py-5 bg-[#FDFBF7]/40 font-black text-right">★ Mazar Elite (31 - 35)</td>
+                    <td className="px-8 py-5 text-green-600 font-black">{mazarEliteData.revenue.toLocaleString()}</td>
+                    <td className="px-8 py-5 text-red-600 font-black">-{mazarEliteData.expenses.toLocaleString()}</td>
+                    <td className={`px-8 py-5 font-black ${mazarEliteData.netProfit >= 0 ? 'text-green-700' : 'text-red-500'}`}>
+                      {mazarEliteData.netProfit.toLocaleString()}
+                    </td>
+                  </tr>
+                  {/* Mazar Roof */}
+                  <tr className="hover:bg-[#FDFBF7] transition-colors">
+                    <td className="px-8 py-5 bg-[#FDFBF7]/40 font-black text-right">★ Mazar Roof (36)</td>
+                    <td className="px-8 py-5 text-green-600 font-black">{mazarRoofData.revenue.toLocaleString()}</td>
+                    <td className="px-8 py-5 text-red-600 font-black">-{mazarRoofData.expenses.toLocaleString()}</td>
+                    <td className={`px-8 py-5 font-black ${mazarRoofData.netProfit >= 0 ? 'text-green-700' : 'text-red-500'}`}>
+                      {mazarRoofData.netProfit.toLocaleString()}
                     </td>
                   </tr>
                   {/* Apartment 1 */}
@@ -458,15 +498,25 @@ export default function FinancialSummaryTab({
                   </tr>
                 </>
               ) : (
-                /* Akoura View */
-                <tr className="hover:bg-[#FDFBF7] transition-colors">
-                  <td className="px-8 py-5 bg-[#FDFBF7]/40 font-black text-right">مزار 3 (أكورا)</td>
-                  <td className="px-8 py-5 text-green-600 font-black">{mazar3Data.revenue.toLocaleString()}</td>
-                  <td className="px-8 py-5 text-red-600 font-black">-{mazar3Data.expenses.toLocaleString()}</td>
-                  <td className={`px-8 py-5 font-black ${mazar3Data.netProfit >= 0 ? 'text-green-700' : 'text-red-500'}`}>
-                    {mazar3Data.netProfit.toLocaleString()}
-                  </td>
-                </tr>
+                /* Akoura View: Mazar 3 + Mazar Roof */
+                <>
+                  <tr className="hover:bg-[#FDFBF7] transition-colors">
+                    <td className="px-8 py-5 bg-[#FDFBF7]/40 font-black text-right">مزار 3 (أكورا)</td>
+                    <td className="px-8 py-5 text-green-600 font-black">{mazar3Data.revenue.toLocaleString()}</td>
+                    <td className="px-8 py-5 text-red-600 font-black">-{mazar3Data.expenses.toLocaleString()}</td>
+                    <td className={`px-8 py-5 font-black ${mazar3Data.netProfit >= 0 ? 'text-green-700' : 'text-red-500'}`}>
+                      {mazar3Data.netProfit.toLocaleString()}
+                    </td>
+                  </tr>
+                  <tr className="hover:bg-[#FDFBF7] transition-colors">
+                    <td className="px-8 py-5 bg-[#FDFBF7]/40 font-black text-right">★ Mazar Roof (36)</td>
+                    <td className="px-8 py-5 text-green-600 font-black">{mazarRoofData.revenue.toLocaleString()}</td>
+                    <td className="px-8 py-5 text-red-600 font-black">-{mazarRoofData.expenses.toLocaleString()}</td>
+                    <td className={`px-8 py-5 font-black ${mazarRoofData.netProfit >= 0 ? 'text-green-700' : 'text-red-500'}`}>
+                      {mazarRoofData.netProfit.toLocaleString()}
+                    </td>
+                  </tr>
+                </>
               )}
               {/* Grand Total Row */}
               <tr className="bg-yellow-50/50">

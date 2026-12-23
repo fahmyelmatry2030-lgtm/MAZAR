@@ -79,7 +79,7 @@ export const getPublicSystemUnits = async () => {
 // Returns only the 7 display categories (hides the 24 physical studios)
 export const getPublicCategoryUnits = async () => {
   const allUnits = await getSystemUnits();
-  return allUnits.filter(u => !String(u.id).startsWith('b1-s') && !String(u.id).startsWith('b2-s') && u.branch !== 3);
+  return allUnits.filter(u => !String(u.id).startsWith('b1-s') && !String(u.id).startsWith('b2-s') && !String(u.id).startsWith('elite-s') && !String(u.id).startsWith('roof-s') && !String(u.id).startsWith('marina-s') && u.branch !== 3 && u.branch !== 7 && u.branch !== 8 && u.branch !== 9);
 };
 
 export const updateUnitDetails = async (id: string, updates: any) => {
@@ -111,7 +111,7 @@ export const getPublicUnitsWithAvailability = async () => {
   const today = new Date().toISOString().split('T')[0];
 
   // 1. Get the 7 master categories
-  const masterUnits = allUnits.filter(u => !String(u.id).startsWith('b1-s') && !String(u.id).startsWith('b2-s') && u.branch !== 3);
+  const masterUnits = allUnits.filter(u => !String(u.id).startsWith('b1-s') && !String(u.id).startsWith('b2-s') && !String(u.id).startsWith('elite-s') && !String(u.id).startsWith('roof-s') && !String(u.id).startsWith('marina-s') && u.branch !== 3 && u.branch !== 7 && u.branch !== 8 && u.branch !== 9);
 
   // 2. Identify occupied physical units for today
   const occupiedIds = bookings

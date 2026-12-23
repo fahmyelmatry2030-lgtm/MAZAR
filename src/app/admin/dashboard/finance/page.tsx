@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { getBookings, getSystemUnits } from '@/lib/data-init';
+import { SHOW_MAZAR_MARINA } from '@/lib/feature-flags';
 import { getDbExpenses, getDbSalaries } from '@/lib/actions/db';
 import { Calendar, TrendingUp } from 'lucide-react';
 import FinancialSummaryTab from '../reports/FinancialSummaryTab';
@@ -10,17 +11,38 @@ const MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'ما
 
 // شركاء مزار (1) + مزار (2) — استوديوهات 1 إلى 24
 const PARTNERS_MAZAR12 = [
-  { key: 'MH', label: 'M.H', percentage: 35 },
-  { key: 'HO', label: 'H.O', percentage: 18 },
-  { key: 'ME', label: 'M.E', percentage: 23.5 },
-  { key: 'HM', label: 'H.M', percentage: 23.5 },
+  { key: 'MO', label: 'MO', percentage: 23.5 },
+  { key: 'ME', label: 'ME', percentage: 23.5 },
+  { key: 'MH', label: 'MH', percentage: 35 },
+  { key: 'MN', label: 'MN', percentage: 18 },
 ];
 
 // شركاء مزار (3) — الوحدات 25 إلى 30
 const PARTNERS_MAZAR3 = [
-  { key: 'Koura', label: 'Koura', percentage: 50 },
-  { key: 'MM',   label: 'M.M',   percentage: 25 },
-  { key: 'ME',   label: 'M.E',   percentage: 25 },
+  { key: 'KOURA', label: 'KOURA', percentage: 50 },
+  { key: 'MO',    label: 'MO',    percentage: 25 },
+  { key: 'ME',    label: 'ME',    percentage: 25 },
+];
+
+// شركاء Mazar Elite — استوديوهات 31 إلى 35 (الثلث لكل شريك)
+const PARTNERS_MAZAR_ELITE = [
+  { key: 'MO', label: 'MO', percentage: 100 / 3, displayPct: '33.3%' },
+  { key: 'ME', label: 'ME', percentage: 100 / 3, displayPct: '33.3%' },
+  { key: 'MH', label: 'MH', percentage: 100 / 3, displayPct: '33.3%' },
+];
+
+// شركاء Mazar Roof — وحدة رقم 36
+const PARTNERS_MAZAR_ROOF = [
+  { key: 'KOURA', label: 'KOURA', percentage: 50 },
+  { key: 'MO',    label: 'MO',    percentage: 25 },
+  { key: 'ME',    label: 'ME',    percentage: 25 },
+];
+
+// شركاء Mazar Marina — وحدات 37 إلى 40
+const PARTNERS_MAZAR_MARINA = [
+  { key: 'Mahmoud', label: 'Mahmoud', percentage: 85 },
+  { key: 'MO',      label: 'MO',      percentage: 7.5 },
+  { key: 'ME',      label: 'ME',      percentage: 7.5 },
 ];
 
 // ── بطاقة مقياس ──
@@ -60,7 +82,7 @@ function ProfitDistribution({
   netProfit,
   isLoading,
 }: {
-  partners: { key: string; label: string; percentage: number }[];
+  partners: { key: string; label: string; percentage: number; displayPct?: string }[];
   netProfit: number;
   isLoading: boolean;
 }) {
@@ -73,7 +95,7 @@ function ProfitDistribution({
             {partners.map((p) => (
               <th key={p.key} className="px-6 py-3 font-black text-sm text-[#2A2723] border border-[#EAE4D9]/60">
                 {p.label}
-                <span className="block text-[10px] font-bold text-[#C1A68D]">%{p.percentage}</span>
+                <span className="block text-[10px] font-bold text-[#C1A68D]">{p.displayPct || `%${p.percentage}`}</span>
               </th>
             ))}
           </tr>
@@ -111,11 +133,46 @@ const parseDateYM = (dateStr: any): { year: number; month: number } | null => {
   return null;
 };
 
+const isMazarEliteBookingMatch = (b: any, units: any[]) => {
+  const aptId = String(b?.apartmentId || b?.apartment_id || '').toLowerCase().trim();
+  const studio = String(b?.studio || '').toLowerCase().trim();
+  if (aptId.startsWith('elite-s')) return true;
+  const u = units.find((unit: any) => unit.id === b.apartmentId);
+  if (u && (u.branch === 7 || String(u.id || '').startsWith('elite-s'))) return true;
+  if (studio.includes('mazar elite') || studio.includes('مزار إيليت') || studio.includes('ايليت')) return true;
+  const match = studio.match(/(?:استوديو|studio)\s*(\d+)/i);
+  if (match) {
+    const num = parseInt(match[1], 10);
+    return num >= 31 && num <= 35;
+  }
+  return false;
+};
+
+const isMazarRoofBookingMatch = (b: any, units: any[]) => {
+  const aptId = String(b?.apartmentId || b?.apartment_id || '').toLowerCase().trim();
+  const studio = String(b?.studio || '').toLowerCase().trim();
+  if (aptId.startsWith('roof-s')) return true;
+  const u = units.find((unit: any) => unit.id === b.apartmentId);
+  if (u && (u.branch === 8 || String(u.id || '').startsWith('roof-s'))) return true;
+  if (studio.includes('mazar roof') || studio.includes('مزار روف') || studio.includes('روف')) return true;
+  return false;
+};
+
+const isMazarMarinaBookingMatch = (b: any, units: any[]) => {
+  const aptId = String(b?.apartmentId || b?.apartment_id || '').toLowerCase().trim();
+  const studio = String(b?.studio || '').toLowerCase().trim();
+  if (aptId.startsWith('marina-s')) return true;
+  const u = units.find((unit: any) => unit.id === b.apartmentId);
+  if (u && (u.branch === 9 || String(u.id || '').startsWith('marina-s'))) return true;
+  if (studio.includes('mazar marina') || studio.includes('مزار مارينا') || studio.includes('مارينا')) return true;
+  return false;
+};
+
 const isMohsenBookingMatch = (b: any, units: any[]) => {
   const aptId = String(b?.apartmentId || b?.apartment_id || '').toLowerCase().trim();
   const studio = String(b?.studio || '').toLowerCase().trim();
-  if (aptId.startsWith('apt-') || aptId.startsWith('ext-') || aptId.startsWith('p-s') || aptId.includes('tworoom')) return false;
-  if (studio.includes('شقة') || studio.includes('غرفتين') || studio.includes('شاليه') || studio.includes('مزار 3') || studio.includes('3 غرف') || studio.includes('ثلاث') || studio.includes('زكي رستم') || studio.includes('سيتي ستارز') || studio.includes('عباس')) return false;
+  if (aptId.startsWith('apt-') || aptId.startsWith('ext-') || aptId.startsWith('p-s') || aptId.startsWith('elite-s') || aptId.startsWith('roof-s') || aptId.startsWith('marina-s') || aptId.includes('tworoom')) return false;
+  if (studio.includes('شقة') || studio.includes('غرفتين') || studio.includes('شاليه') || studio.includes('مزار 3') || studio.includes('3 غرف') || studio.includes('ثلاث') || studio.includes('زكي رستم') || studio.includes('سيتي ستارز') || studio.includes('عباس') || studio.includes('mazar elite') || studio.includes('mazar roof') || studio.includes('mazar marina')) return false;
   const u = units.find((unit: any) => unit.id === b.apartmentId);
   if (u) {
     const uId = String(u.id || '').toLowerCase();
@@ -138,6 +195,7 @@ export default function FinancePage() {
   const [selectedYear, setSelectedYear] = useState(-1);
   const [isLoading, setIsLoading] = useState(true);
   const [adminRole, setAdminRole] = useState<string>('');
+  const [isMoamenOrMedhat, setIsMoamenOrMedhat] = useState<boolean>(false);
 
 
 
@@ -145,6 +203,12 @@ export default function FinancePage() {
     try {
       const info = typeof window !== 'undefined' ? JSON.parse(sessionStorage.getItem('adminInfo') || '{}') : {};
       if (info?.role) setAdminRole(info.role);
+      const u = String(info?.username || '').toLowerCase().trim();
+      const n = String(info?.name || '').toLowerCase().trim();
+      setIsMoamenOrMedhat(
+        ['medhat', 'mo2men', 'moamen', 'momen'].includes(u) ||
+        ['مدحت', 'مؤمن', 'مأمون'].some(name => n.includes(name))
+      );
     } catch {}
     setSelectedMonth(new Date().getMonth());
     setSelectedYear(new Date().getFullYear());
@@ -152,6 +216,7 @@ export default function FinancePage() {
 
   const isAkoura = adminRole === 'Akoura' || adminRole === 'Aura' || adminRole === 'Partner';
   const isMohsen = adminRole === 'Mohsen';
+  const isMahmoud = adminRole === 'Mahmoud';
 
   const loadData = async () => {
     setIsLoading(true);
@@ -182,6 +247,9 @@ export default function FinancePage() {
     if (b === 4) return 'شقة فندقية 1';
     if (b === 5) return 'شقة فندقية 2';
     if (b === 6) return 'شقة فندقية 3';
+    if (b === 7) return 'Mazar Elite';
+    if (b === 8) return 'Mazar Roof';
+    if (b === 9) return 'Mazar Marina';
     return 'عام';
   };
 
@@ -203,9 +271,10 @@ export default function FinancePage() {
 
         const u = units.find((unit: any) => unit.id === b.apartmentId);
         if (isAkoura) {
-          return u?.branch === 3 || String(b.apartmentId).startsWith('p-s');
+          return u?.branch === 3 || String(b.apartmentId).startsWith('p-s') || isMazarRoofBookingMatch(b, units);
         }
-        if (isMohsen) return isMohsenBookingMatch(b, units);
+        if (isMahmoud) return isMazarMarinaBookingMatch(b, units);
+        if (isMohsen) return isMohsenBookingMatch(b, units) || isMazarEliteBookingMatch(b, units);
         return true;
       });
 
@@ -224,9 +293,10 @@ export default function FinancePage() {
         if (!parsed || parsed.month !== m || parsed.year !== activeYear) return false;
 
         if (isAkoura) {
-          return e.branch === 3 || e.branch === '3' || String(e.unitId || '').startsWith('p-s');
+          return e.branch === 3 || e.branch === '3' || String(e.unitId || '').startsWith('p-s') || Number(e.branch) === 8 || String(e.unitId || '').startsWith('roof-s');
         }
-        if (isMohsen) return [1, 2, 12].includes(Number(e.branch) || 12);
+        if (isMahmoud) return Number(e.branch) === 9 || String(e.unitId || '').startsWith('marina-s');
+        if (isMohsen) return [1, 2, 12, 7].includes(Number(e.branch) || 12);
         return true;
       });
 
@@ -269,7 +339,8 @@ export default function FinancePage() {
       if (!e.date) return false;
       const parsed = parseDateYM(e.date);
       if (!parsed || parsed.month !== selectedMonth || parsed.year !== selectedYear) return false;
-      return !isMohsen || [1, 2, 12].includes(Number(e.branch) || 12);
+      if (isMahmoud) return Number(e.branch) === 9 || String(e.unitId || '').startsWith('marina-s');
+      return !isMohsen || [1, 2, 12, 7].includes(Number(e.branch) || 12);
     });
   }, [expenses, selectedMonth, selectedYear, isMohsen]);
 
@@ -308,6 +379,21 @@ export default function FinancePage() {
       e.category !== 'مرتبات' &&
       e.category !== 'مرتب'
     )
+    .reduce((s, e) => s + (parseFloat(e.amount) || 0), 0);
+
+  // المصروفات التشغيلية لـ Mazar Elite
+  const mazarEliteExpenses = monthlyExpenses
+    .filter(e => Number(e.branch) === 7)
+    .reduce((s, e) => s + (parseFloat(e.amount) || 0), 0);
+
+  // المصروفات التشغيلية لـ Mazar Roof
+  const mazarRoofExpenses = monthlyExpenses
+    .filter(e => Number(e.branch) === 8)
+    .reduce((s, e) => s + (parseFloat(e.amount) || 0), 0);
+
+  // المصروفات التشغيلية لـ Mazar Marina
+  const mazarMarinaExpenses = monthlyExpenses
+    .filter(e => Number(e.branch) === 9)
     .reduce((s, e) => s + (parseFloat(e.amount) || 0), 0);
 
   // مصروفات الشقق الفندقية
@@ -350,6 +436,36 @@ export default function FinancePage() {
   const mazar3NetProfit = mazar3Revenue - mazar3Commissions - mazar3Expenses;
 
   // ════════════════════════════════════════════════
+  //  SECTION 1.5: Mazar Elite — استوديوهات 31 إلى 35
+  // ════════════════════════════════════════════════
+  const mazarEliteBookings = monthlyBookings.filter(b => isMazarEliteBookingMatch(b, units));
+  const mazarEliteRevenue = mazarEliteBookings.reduce((sum, b) => sum + parseFloat(b.totalAmount || 0), 0);
+  const mazarEliteCommissions = mazarEliteBookings.reduce((sum, b) => sum + parseFloat(b.commission || 0), 0);
+  const mazarEliteTotalNights = mazarEliteBookings.reduce((sum, b) => sum + (Number(b.numberOfDays) || 0), 0);
+  const mazarEliteAvgNight = mazarEliteTotalNights > 0 ? mazarEliteRevenue / mazarEliteTotalNights : 0;
+  const mazarEliteNetProfit = mazarEliteRevenue - mazarEliteCommissions - mazarEliteExpenses;
+
+  // ════════════════════════════════════════════════
+  //  SECTION 2.5: Mazar Roof — وحدة رقم 36
+  // ════════════════════════════════════════════════
+  const mazarRoofBookings = monthlyBookings.filter(b => isMazarRoofBookingMatch(b, units));
+  const mazarRoofRevenue = mazarRoofBookings.reduce((sum, b) => sum + parseFloat(b.totalAmount || 0), 0);
+  const mazarRoofCommissions = mazarRoofBookings.reduce((sum, b) => sum + parseFloat(b.commission || 0), 0);
+  const mazarRoofTotalNights = mazarRoofBookings.reduce((sum, b) => sum + (Number(b.numberOfDays) || 0), 0);
+  const mazarRoofAvgNight = mazarRoofTotalNights > 0 ? mazarRoofRevenue / mazarRoofTotalNights : 0;
+  const mazarRoofNetProfit = mazarRoofRevenue - mazarRoofCommissions - mazarRoofExpenses;
+
+  // ════════════════════════════════════════════════
+  //  SECTION 2.75: Mazar Marina — وحدات 37 إلى 40
+  // ════════════════════════════════════════════════
+  const mazarMarinaBookings = monthlyBookings.filter(b => isMazarMarinaBookingMatch(b, units));
+  const mazarMarinaRevenue = mazarMarinaBookings.reduce((sum, b) => sum + parseFloat(b.totalAmount || 0), 0);
+  const mazarMarinaCommissions = mazarMarinaBookings.reduce((sum, b) => sum + parseFloat(b.commission || 0), 0);
+  const mazarMarinaTotalNights = mazarMarinaBookings.reduce((sum, b) => sum + (Number(b.numberOfDays) || 0), 0);
+  const mazarMarinaAvgNight = mazarMarinaTotalNights > 0 ? mazarMarinaRevenue / mazarMarinaTotalNights : 0;
+  const mazarMarinaNetProfit = mazarMarinaRevenue - mazarMarinaCommissions - mazarMarinaExpenses;
+
+  // ════════════════════════════════════════════════
   //  SECTION 3: الشقق الفندقية — apt-1 / apt-2 / apt-3
   // ════════════════════════════════════════════════
   const aptBooking = (aptId: string) =>
@@ -372,7 +488,7 @@ export default function FinancePage() {
       <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
         <div>
           <h1 className="text-4xl font-black text-[#2A2723]">
-            {isAkoura ? 'مزار' : isMohsen ? 'مزار 1 و 2' : 'الإدارة'} <span className="text-[#C1A68D]">{isAkoura ? '(3) — كشف الحساب' : 'المالية الشاملة'}</span>
+            {isMahmoud ? 'Mazar Marina' : isAkoura ? 'مزار (3) + Mazar Roof' : isMohsen ? 'مزار 1 و 2 + Mazar Elite' : 'الإدارة'} <span className="text-[#C1A68D]">{(isAkoura || isMahmoud) ? '— كشف الحساب' : 'المالية الشاملة'}</span>
           </h1>
           <p className="text-[#7A7061] font-bold opacity-70 text-sm mt-1">
             كشف حساب شهر{' '}
@@ -402,7 +518,7 @@ export default function FinancePage() {
       {/* ══════════════════════════════════════════════════════════════
           SECTION 1 ★ مزار(1) + مزار(2) — من استوديو 1 إلى 24
       ══════════════════════════════════════════════════════════════ */}
-      {!isAkoura && <div className="bg-white rounded-[2.5rem] border border-[#EAE4D9]/50 shadow-sm overflow-hidden">
+      {!isAkoura && !isMahmoud && <div className="bg-white rounded-[2.5rem] border border-[#EAE4D9]/50 shadow-sm overflow-hidden">
         {/* عنوان القسم */}
         <div className="bg-[#2A2723] px-8 py-4 flex items-center gap-3">
           <span className="text-white font-black text-sm tracking-widest">★ مزار (1) + مزار (2)</span>
@@ -463,7 +579,7 @@ export default function FinancePage() {
       {/* ══════════════════════════════════════════════════════════════
           SECTION 2 ★ مزار(3) — الوحدات من شقة 25 إلى شقة 30
       ══════════════════════════════════════════════════════════════ */}
-      {!isMohsen && <div className="bg-white rounded-[2.5rem] border border-[#EAE4D9]/50 shadow-sm overflow-hidden">
+      {!isMohsen && !isMahmoud && <div className="bg-white rounded-[2.5rem] border border-[#EAE4D9]/50 shadow-sm overflow-hidden">
         {/* عنوان القسم */}
         <div className="bg-[#2A2723] px-8 py-4 flex items-center gap-3">
           <span className="text-white font-black text-sm tracking-widest">مزار (3)</span>
@@ -521,9 +637,180 @@ export default function FinancePage() {
       </div>}
 
       {/* ══════════════════════════════════════════════════════════════
+          SECTION 2.25 ★ Mazar Elite — من استوديو 31 إلى 35 (مؤمن + مدحت + محسن)
+      ══════════════════════════════════════════════════════════════ */}
+      {!isAkoura && !isMahmoud && <div className="bg-white rounded-[2.5rem] border border-[#C1A68D]/40 shadow-sm overflow-hidden">
+        <div className="bg-gradient-to-r from-[#2A2723] to-[#3B342B] px-8 py-4 flex items-center gap-3">
+          <span className="text-[#FACC15] font-black text-sm tracking-widest">★ Mazar Elite</span>
+          <span className="text-[#C1A68D] text-xs font-bold">— من استوديو 31 إلى استوديو 35</span>
+        </div>
+
+        <div className="p-6 space-y-6">
+          <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-5 gap-4">
+            <KpiCard
+              label="إجمالي الإيراد"
+              value={isLoading ? '...' : mazarEliteRevenue.toLocaleString()}
+              sub={`${mazarEliteBookings.length} حجز مؤكد`}
+              color="text-green-600"
+              border="border-green-200"
+            />
+            <KpiCard
+              label="المصروفات"
+              value={isLoading ? '...' : mazarEliteExpenses.toLocaleString()}
+              color="text-red-500"
+              border="border-red-200"
+            />
+            <KpiCard
+              label="العمولات"
+              value={isLoading ? '...' : mazarEliteCommissions.toLocaleString()}
+              color="text-orange-500"
+              border="border-orange-200"
+            />
+            <KpiCard
+              label="صافي الربح"
+              value={isLoading ? '...' : mazarEliteNetProfit.toLocaleString()}
+              color={mazarEliteNetProfit >= 0 ? 'text-green-700' : 'text-red-600'}
+              bg={mazarEliteNetProfit >= 0 ? 'bg-green-50' : 'bg-red-50'}
+              border={mazarEliteNetProfit >= 0 ? 'border-green-300' : 'border-red-300'}
+              highlighted={true}
+            />
+            <KpiCard
+              label="معدل سعر الليلة"
+              value={isLoading ? '...' : Math.round(mazarEliteAvgNight).toLocaleString()}
+              sub={`${mazarEliteTotalNights} ليلة`}
+              color="text-[#2A2723]"
+            />
+          </div>
+
+          <div>
+            <p className="text-xs font-black text-[#7A7061] mb-2 uppercase tracking-widest">توزيع الأرباح (الثلث لكل شريك)</p>
+            <ProfitDistribution
+              partners={PARTNERS_MAZAR_ELITE}
+              netProfit={mazarEliteNetProfit}
+              isLoading={isLoading}
+            />
+          </div>
+        </div>
+      </div>}
+
+      {/* ══════════════════════════════════════════════════════════════
+          SECTION 2.5 ★ Mazar Roof — وحدة رقم 36 (مؤمن + مدحت + كورة)
+      ══════════════════════════════════════════════════════════════ */}
+      {!isMohsen && !isMahmoud && <div className="bg-white rounded-[2.5rem] border border-[#5B8C7A]/40 shadow-sm overflow-hidden">
+        <div className="bg-gradient-to-r from-[#243B35] to-[#3A5A50] px-8 py-4 flex items-center gap-3">
+          <span className="text-[#A7F3D0] font-black text-sm tracking-widest">★ Mazar Roof</span>
+          <span className="text-[#D1FAE5] text-xs font-bold">— وحدة رقم 36</span>
+        </div>
+
+        <div className="p-6 space-y-6">
+          <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-5 gap-4">
+            <KpiCard
+              label="إجمالي الإيراد"
+              value={isLoading ? '...' : mazarRoofRevenue.toLocaleString()}
+              sub={`${mazarRoofBookings.length} حجز مؤكد`}
+              color="text-green-600"
+              border="border-green-200"
+            />
+            <KpiCard
+              label="المصروفات"
+              value={isLoading ? '...' : mazarRoofExpenses.toLocaleString()}
+              color="text-red-500"
+              border="border-red-200"
+            />
+            <KpiCard
+              label="العمولات"
+              value={isLoading ? '...' : mazarRoofCommissions.toLocaleString()}
+              color="text-orange-500"
+              border="border-orange-200"
+            />
+            <KpiCard
+              label="صافي الربح"
+              value={isLoading ? '...' : mazarRoofNetProfit.toLocaleString()}
+              color={mazarRoofNetProfit >= 0 ? 'text-green-700' : 'text-red-600'}
+              bg={mazarRoofNetProfit >= 0 ? 'bg-green-50' : 'bg-red-50'}
+              border={mazarRoofNetProfit >= 0 ? 'border-green-300' : 'border-red-300'}
+              highlighted={true}
+            />
+            <KpiCard
+              label="معدل سعر الليلة"
+              value={isLoading ? '...' : Math.round(mazarRoofAvgNight).toLocaleString()}
+              sub={`${mazarRoofTotalNights} ليلة`}
+              color="text-[#2A2723]"
+            />
+          </div>
+
+          <div>
+            <p className="text-xs font-black text-[#7A7061] mb-2 uppercase tracking-widest">توزيع الأرباح</p>
+            <ProfitDistribution
+              partners={PARTNERS_MAZAR_ROOF}
+              netProfit={mazarRoofNetProfit}
+              isLoading={isLoading}
+            />
+          </div>
+        </div>
+      </div>}
+
+      {/* ══════════════════════════════════════════════════════════════
+          SECTION 2.75 ★ Mazar Marina — وحدات 37 إلى 40 (مؤمن + مدحت + محمود)
+      ══════════════════════════════════════════════════════════════ */}
+      {(SHOW_MAZAR_MARINA || isMahmoud) && !isAkoura && !isMohsen && <div className="bg-white rounded-[2.5rem] border border-blue-200 shadow-sm overflow-hidden">
+        <div className="bg-gradient-to-r from-[#1E3A5F] to-[#2563EB] px-8 py-4 flex items-center gap-3">
+          <span className="text-[#BFDBFE] font-black text-sm tracking-widest">★ Mazar Marina</span>
+          <span className="text-white/80 text-xs font-bold">— الوحدات من 37 إلى 40</span>
+        </div>
+
+        <div className="p-6 space-y-6">
+          <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-5 gap-4">
+            <KpiCard
+              label="إجمالي الإيراد"
+              value={isLoading ? '...' : mazarMarinaRevenue.toLocaleString()}
+              sub={`${mazarMarinaBookings.length} حجز مؤكد`}
+              color="text-green-600"
+              border="border-green-200"
+            />
+            <KpiCard
+              label="المصروفات"
+              value={isLoading ? '...' : mazarMarinaExpenses.toLocaleString()}
+              color="text-red-500"
+              border="border-red-200"
+            />
+            <KpiCard
+              label="العمولات"
+              value={isLoading ? '...' : mazarMarinaCommissions.toLocaleString()}
+              color="text-orange-500"
+              border="border-orange-200"
+            />
+            <KpiCard
+              label="صافي الربح"
+              value={isLoading ? '...' : mazarMarinaNetProfit.toLocaleString()}
+              color={mazarMarinaNetProfit >= 0 ? 'text-green-700' : 'text-red-600'}
+              bg={mazarMarinaNetProfit >= 0 ? 'bg-green-50' : 'bg-red-50'}
+              border={mazarMarinaNetProfit >= 0 ? 'border-green-300' : 'border-red-300'}
+              highlighted={true}
+            />
+            <KpiCard
+              label="معدل سعر الليلة"
+              value={isLoading ? '...' : Math.round(mazarMarinaAvgNight).toLocaleString()}
+              sub={`${mazarMarinaTotalNights} ليلة`}
+              color="text-[#2A2723]"
+            />
+          </div>
+
+          <div>
+            <p className="text-xs font-black text-[#7A7061] mb-2 uppercase tracking-widest">توزيع الأرباح</p>
+            <ProfitDistribution
+              partners={PARTNERS_MAZAR_MARINA}
+              netProfit={mazarMarinaNetProfit}
+              isLoading={isLoading}
+            />
+          </div>
+        </div>
+      </div>}
+
+      {/* ══════════════════════════════════════════════════════════════
           SECTION 3 ★ الشقق الفندقية — شقة(1) + شقة(2) + شقة(3)
       ══════════════════════════════════════════════════════════════ */}
-      {!isAkoura && !isMohsen && (
+      {!isAkoura && !isMohsen && !isMahmoud && (
       <div className="bg-white rounded-[2.5rem] border border-[#EAE4D9]/50 shadow-sm overflow-hidden">
         {/* عنوان القسم */}
         <div className="bg-[#2A2723] px-8 py-4 flex items-center gap-3">
@@ -579,7 +866,7 @@ export default function FinancePage() {
       </div>
       )}
       {/* ════════════════ التقرير المالي الشامل ════════════════ */}
-      {!isMohsen && <div className="border-t border-[#EAE4D9] pt-10">
+      {!isMohsen && !isMahmoud && <div className="border-t border-[#EAE4D9] pt-10">
         <FinancialSummaryTab
           bookings={bookings}
           units={units}
@@ -589,6 +876,180 @@ export default function FinancePage() {
           setSelectedYear={setSelectedYear}
         />
       </div>}
+
+      {/* ══════════════════════════════════════════════════════════════
+          جدول النسب النهائية — يظهر لمؤمن ومدحت فقط
+      ══════════════════════════════════════════════════════════════ */}
+      {isMoamenOrMedhat && (() => {
+        const partnerCols: Array<{ key: 'MO' | 'ME' | 'MH' | 'MN' | 'KOURA' | 'Mahmoud'; label: string }> = [
+          { key: 'MO', label: 'MO' },
+          { key: 'ME', label: 'ME' },
+          { key: 'MH', label: 'MH' },
+          { key: 'MN', label: 'MN' },
+          { key: 'KOURA', label: 'KOURA' },
+          ...(SHOW_MAZAR_MARINA ? [{ key: 'Mahmoud' as const, label: 'Mahmoud' }] : []),
+        ];
+
+        const summaryRows: Array<{
+          label: string;
+          netProfit: number;
+          shares: Partial<Record<'MO' | 'ME' | 'MH' | 'MN' | 'KOURA' | 'Mahmoud', { pct: number; displayPct: string }>>;
+        }> = [
+          {
+            label: 'مزار 1 و 2',
+            netProfit: mazar12NetProfit,
+            shares: {
+              MO: { pct: 23.5, displayPct: '23.5%' },
+              ME: { pct: 23.5, displayPct: '23.5%' },
+              MH: { pct: 35, displayPct: '35%' },
+              MN: { pct: 18, displayPct: '18%' },
+            },
+          },
+          {
+            label: 'مزار 3',
+            netProfit: mazar3NetProfit,
+            shares: {
+              MO: { pct: 25, displayPct: '25%' },
+              ME: { pct: 25, displayPct: '25%' },
+              KOURA: { pct: 50, displayPct: '50%' },
+            },
+          },
+          {
+            label: 'مزار إيليت',
+            netProfit: mazarEliteNetProfit,
+            shares: {
+              MO: { pct: 100 / 3, displayPct: '33.3%' },
+              ME: { pct: 100 / 3, displayPct: '33.3%' },
+              MH: { pct: 100 / 3, displayPct: '33.3%' },
+            },
+          },
+          {
+            label: 'مزار رووف',
+            netProfit: mazarRoofNetProfit,
+            shares: {
+              MO: { pct: 25, displayPct: '25%' },
+              ME: { pct: 25, displayPct: '25%' },
+              KOURA: { pct: 50, displayPct: '50%' },
+            },
+          },
+          ...(SHOW_MAZAR_MARINA
+            ? [
+                {
+                  label: 'مزار مارينا',
+                  netProfit: mazarMarinaNetProfit,
+                  shares: {
+                    MO: { pct: 7.5, displayPct: '7.5%' },
+                    ME: { pct: 7.5, displayPct: '7.5%' },
+                    Mahmoud: { pct: 85, displayPct: '85%' },
+                  },
+                },
+              ]
+            : []),
+          {
+            label: 'شقة زكي رستم',
+            netProfit: apt1Net,
+            shares: {
+              MO: { pct: 100, displayPct: '100%' },
+            },
+          },
+          {
+            label: 'شقة سيتي ستارز',
+            netProfit: apt2Net,
+            shares: {
+              MO: { pct: 50, displayPct: '50%' },
+              ME: { pct: 50, displayPct: '50%' },
+            },
+          },
+          {
+            label: 'شقة كشري التحرير',
+            netProfit: apt3Net,
+            shares: {
+              MO: { pct: 50, displayPct: '50%' },
+              ME: { pct: 50, displayPct: '50%' },
+            },
+          },
+        ];
+
+        const partnerTotals: Record<string, number> = {};
+        for (const col of partnerCols) {
+          partnerTotals[col.key] = summaryRows.reduce((sum, row) => {
+            const share = row.shares[col.key];
+            if (!share) return sum;
+            return sum + Math.round((row.netProfit * share.pct) / 100);
+          }, 0);
+        }
+
+        return (
+          <div className="bg-white rounded-[2.5rem] border border-[#EAE4D9] shadow-lg overflow-hidden mt-10">
+            <div className="bg-[#FAF7F0] px-8 py-6 border-b border-[#EAE4D9] flex items-center justify-center gap-4">
+              <div className="h-[2px] flex-1 bg-gradient-to-l from-[#333A22]/40 to-transparent" />
+              <h2 className="text-2xl md:text-3xl font-black text-[#2A2723] tracking-tight">النسب النهائية</h2>
+              <div className="h-[2px] flex-1 bg-gradient-to-r from-[#333A22]/40 to-transparent" />
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-center">
+                <thead>
+                  <tr className="bg-[#333A22] text-white">
+                    <th className="px-6 py-4 text-sm font-black border border-white/15 text-right min-w-[170px]">البند</th>
+                    {partnerCols.map((col) => (
+                      <th key={col.key} className="px-5 py-4 text-sm font-black border border-white/15 min-w-[115px]">
+                        {col.label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#EAE4D9]">
+                  {summaryRows.map((row) => (
+                    <tr key={row.label} className="hover:bg-[#FDFBF7] transition-colors">
+                      <td className="px-6 py-4 text-right font-black text-sm text-[#2A2723] bg-[#FAF7F0]/60 border-l border-[#EAE4D9]">
+                        {row.label}
+                      </td>
+                      {partnerCols.map((col) => {
+                        const share = row.shares[col.key];
+                        if (!share) {
+                          return (
+                            <td key={col.key} className="px-4 py-4 text-[#C1A68D]/60 font-black border-l border-[#EAE4D9]/60">
+                              —
+                            </td>
+                          );
+                        }
+                        const amount = Math.round((row.netProfit * share.pct) / 100);
+                        return (
+                          <td key={col.key} className="px-4 py-3 border-l border-[#EAE4D9]/60">
+                            <div className="text-[11px] font-black text-[#C1A68D] leading-tight">
+                              {share.displayPct}
+                            </div>
+                            <div className={`text-base md:text-lg font-black mt-0.5 ${amount >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+                              {isLoading ? '...' : amount.toLocaleString()}
+                            </div>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr className="bg-[#333A22] text-white">
+                    <td className="px-6 py-5 text-right font-black text-base border border-white/15">المجموع</td>
+                    {partnerCols.map((col) => {
+                      const total = partnerTotals[col.key] || 0;
+                      return (
+                        <td key={col.key} className="px-4 py-5 border border-white/15">
+                          <div className={`text-lg md:text-xl font-black ${total >= 0 ? 'text-[#A7F3D0]' : 'text-rose-300'}`}>
+                            {isLoading ? '...' : total.toLocaleString()}
+                          </div>
+                          <div className="text-[10px] text-white/70 font-bold">ج.م</div>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+        );
+      })()}
 
     </div>
   );

@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { getDbAdmins, addDbAdmin, updateDbAdmin, deleteDbAdmin } from '@/lib/actions/db';
 
 export default function AdminsManagementPage() {
+  const router = useRouter();
+  const [isAuthorized, setIsAuthorized] = useState<boolean | null>(null);
   const [admins, setAdmins] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -13,19 +16,42 @@ export default function AdminsManagementPage() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
-  const [role, setRole] = useState('مدير الحجوزات');
+  const [role, setRole] = useState('Admin');
   const [errorMsg, setErrorMsg] = useState('');
+
+  useEffect(() => {
+    try {
+      const info = JSON.parse(sessionStorage.getItem('adminInfo') || '{}');
+      const u = String(info?.username || '').toLowerCase().trim();
+      const n = String(info?.name || '').toLowerCase().trim();
+      const allowed = ['medhat', 'mo2men', 'moamen', 'momen'].includes(u) || ['مدحت', 'مؤمن', 'مأمون'].some(nm => n.includes(nm));
+      if (!allowed) {
+        setIsAuthorized(false);
+        router.push('/admin/dashboard');
+        return;
+      }
+      setIsAuthorized(true);
+    } catch {
+      setIsAuthorized(false);
+      router.push('/admin/dashboard');
+    }
+  }, [router]);
 
   const loadAdmins = async () => {
     setIsLoading(true);
-    const data = await getDbAdmins();
-    setAdmins(data);
-    setIsLoading(false);
+    try {
+      const data = await getDbAdmins();
+      setAdmins(data || []);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   useEffect(() => {
-    loadAdmins();
-  }, []);
+    if (isAuthorized === true) {
+      loadAdmins();
+    }
+  }, [isAuthorized]);
 
   const handleOpenModal = (admin?: any) => {
     setErrorMsg('');
@@ -102,6 +128,10 @@ export default function AdminsManagementPage() {
     }
   };
 
+  if (isAuthorized !== true) {
+    return null;
+  }
+
   if (isLoading && admins.length === 0) {
     return <div className="p-8 text-center text-[#7A7061] font-black uppercase tracking-widest animate-pulse">جاري التحميل...</div>;
   }
@@ -138,18 +168,25 @@ export default function AdminsManagementPage() {
                   <td className="p-8">
                     <div className="font-black text-lg mb-1.5">{admin.name}</div>
                     <span className={`text-[10px] px-3.5 py-1.5 rounded-full font-black border ${
-                      admin.role === 'Super Admin' ? 'bg-[#C1A68D]/10 text-[#C1A68D] border-[#C1A68D]/20' : 
-                      admin.role === 'مدير الوحدات' ? 'bg-blue-50 text-blue-600 border-blue-100' : 
+                      admin.role === 'Owner' || admin.role === 'Super Admin' ? 'bg-[#C1A68D]/15 text-[#9A7B5B] border-[#C1A68D]/30' :
+                      admin.role === 'Admin' ? 'bg-slate-100 text-slate-700 border-slate-200' :
+                      admin.role === 'Moderator' ? 'bg-teal-50 text-teal-700 border-teal-200' :
+                      admin.role === 'مدير الوحدات' ? 'bg-blue-50 text-blue-600 border-blue-100' :
                       admin.role === 'Mohsen' ? 'bg-amber-50 text-amber-700 border-amber-200' :
-                      admin.role === 'Aura' || admin.role === 'Partner' ? 'bg-purple-50 text-purple-700 border-purple-200' :
+                      admin.role === 'Akoura' || admin.role === 'Aura' || admin.role === 'Partner' ? 'bg-purple-50 text-purple-700 border-purple-200' :
+                      admin.role === 'Mahmoud' ? 'bg-sky-50 text-sky-700 border-sky-200' :
                       'bg-green-50 text-green-600 border-green-100'
                     }`}>
-                      {admin.role === 'Mohsen' ? 'شريك مزار 1 و 2 (محسن)' : admin.role === 'Aura' || admin.role === 'Partner' ? 'شريك مزار 3' : admin.role}
+                      {admin.role === 'Owner' ? 'مالك (Owner)' :
+                       admin.role === 'Mohsen' ? 'شريك مزار 1 و 2 + Elite (محسن)' :
+                       admin.role === 'Akoura' || admin.role === 'Aura' || admin.role === 'Partner' ? 'شريك مزار 3 + Roof (كورة)' :
+                       admin.role === 'Mahmoud' ? 'شريك Mazar Marina (محمود)' :
+                       admin.role}
                     </span>
                   </td>
-                  <td className="p-8 font-mono text-[#7A7061] text-center" dir="ltr">{admin.username}</td>
+                  <td className="p-8 font-mono text-[#2A2723] font-bold text-center" dir="ltr">{admin.username}</td>
                   <td className="p-8 text-center">
-                    <span className="font-mono text-[#7A7061] tracking-widest blur-[4px] group-hover:blur-none transition-all selection:bg-[#C1A68D] selection:text-white cursor-pointer opacity-40 group-hover:opacity-100">
+                    <span className="font-mono text-[#2A2723] font-bold tracking-wider bg-[#FDFBF7] px-3 py-1.5 rounded-xl border border-[#EAE4D9] select-all" dir="ltr">
                       {admin.password}
                     </span>
                   </td>
@@ -191,11 +228,15 @@ export default function AdminsManagementPage() {
               <div>
                 <label className="text-[10px] text-[#C1A68D] font-black mb-3 block uppercase tracking-widest px-2 leading-relaxed">نوع الصلاحيات (Role Level)</label>
                 <select value={role} onChange={(e) => setRole(e.target.value)} className="w-full bg-white border border-[#C1A68D]/40 text-[#2A2723] rounded-2xl px-5 py-4 outline-none focus:border-[#C1A68D] cursor-pointer text-sm font-black shadow-sm">
-                  <option value="Super Admin">مدير عام (وصول تام لكل شيء)</option>
+                  <option value="Owner">مالك (Owner - وصول كامل)</option>
+                  <option value="Super Admin">مدير عام (Super Admin)</option>
+                  <option value="Admin">مدير (Admin)</option>
+                  <option value="Moderator">مشرف (Moderator)</option>
                   <option value="مدير الحجوزات">مدير حجوزات (لا يمكنه تعديل الوحدات أو التقارير)</option>
                   <option value="مدير الوحدات">مدير وحدات (لا يمكنه رؤية الحجوزات والتقارير)</option>
-                  <option value="Mohsen">شريك مزار 1 و 2 (حساب محسن - مزار 1 و 2 فقط)</option>
-                  <option value="Akoura">شريك مزار 3 (حساب Akoura - رؤية مزار 3 فقط)</option>
+                  <option value="Mohsen">شريك مزار 1 و 2 + Mazar Elite (محسن)</option>
+                  <option value="Akoura">شريك مزار 3 + Mazar Roof (أكورة)</option>
+                  <option value="Mahmoud">شريك Mazar Marina (محمود)</option>
                 </select>
               </div>
             </div>

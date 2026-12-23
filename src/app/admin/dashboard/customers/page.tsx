@@ -503,9 +503,9 @@ export default function CustomersDatabase() {
         } catch {}
       }
       if (['Akoura', 'Aura', 'Partner'].includes(currentRole)) {
-        data = data.filter((b: any) => String(b.apartmentId || '').startsWith('p-s'));
+        data = data.filter((b: any) => String(b.apartmentId || '').startsWith('p-s') || String(b.apartmentId || '').startsWith('roof-s'));
       } else if (currentRole === 'Mohsen') {
-        data = data.filter((b: any) => !String(b.apartmentId || '').startsWith('p-s') && !String(b.apartmentId || '').startsWith('apt-'));
+        data = data.filter((b: any) => !String(b.apartmentId || '').startsWith('p-s') && !String(b.apartmentId || '').startsWith('apt-') && !String(b.apartmentId || '').startsWith('roof-s'));
       }
       setBookings(data);
     } catch (err) {

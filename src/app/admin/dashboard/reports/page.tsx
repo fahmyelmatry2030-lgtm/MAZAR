@@ -15,6 +15,7 @@ import ExpensesTab from './ExpensesTab';
 import FinancialSummaryTab from './FinancialSummaryTab';
 import CustomerProfileModal from '@/components/CustomerProfileModal';
 import { formatWhatsAppNumber, hasAnyMeaningfulNote, hasCustomerProfileNote, getCustomerProfileNote, cleanManualNotes, setCustomerProfileNotesCache, formatDateDMY, parseDateDMY } from '@/lib/utils';
+import { SHOW_MAZAR_MARINA } from '@/lib/feature-flags';
 import { getDbCustomerNotes } from '@/lib/actions/db';
 
 type PaymentSplitItem = {
@@ -486,15 +487,19 @@ function ReportsContent() {
       if (customerNotes && typeof customerNotes === 'object') {
         setCustomerProfileNotesCache(customerNotes);
       }
-      let safeUnits = (u || []).filter((unit: any) => unit && unit.id);
+      let safeUnits = (u || []).filter((unit: any) => unit && unit.id && !['s-single', 's-double', 's-triple', 's-tworoom'].includes(unit.id));
       
-      // Filter for Akoura (only show Mazar 3 units) or Mohsen (only show Mazar 1 & 2 studios)
+      // Filter for Akoura (Mazar 3 + Roof), Mohsen (Mazar 1 & 2 + Elite), Mahmoud (Mazar Marina)
       if (typeof window !== 'undefined') {
         const info = JSON.parse(sessionStorage.getItem('adminInfo') || '{}');
-        if (info?.role === 'Akoura') {
-          safeUnits = safeUnits.filter((unit: any) => unit.branch === 3);
+        if (info?.role === 'Mahmoud') {
+          safeUnits = safeUnits.filter((unit: any) => unit.branch === 9 || String(unit.id).startsWith('marina-s'));
+        } else if (info?.role === 'Akoura' || info?.role === 'Aura' || info?.role === 'Partner') {
+          safeUnits = safeUnits.filter((unit: any) => unit.branch === 3 || unit.branch === 8 || String(unit.id).startsWith('p-s') || String(unit.id).startsWith('roof-s'));
         } else if (info?.role === 'Mohsen') {
-          safeUnits = safeUnits.filter((unit: any) => (String(unit.id).startsWith('b1-s') || String(unit.id).startsWith('b2-s')) && (unit.branch === 1 || unit.branch === 2));
+          safeUnits = safeUnits.filter((unit: any) => ((String(unit.id).startsWith('b1-s') || String(unit.id).startsWith('b2-s')) && (unit.branch === 1 || unit.branch === 2)) || String(unit.id).startsWith('elite-s') || unit.branch === 7);
+        } else if (!SHOW_MAZAR_MARINA) {
+          safeUnits = safeUnits.filter((unit: any) => unit.branch !== 9 && !String(unit.id).startsWith('marina-s'));
         }
       }
       
@@ -1988,11 +1993,32 @@ function ReportsContent() {
                       className="w-full bg-[#FDFBF7] border border-[#EAE4D9] rounded-xl px-3 py-2 text-xs font-black text-[#2A2723] outline-none focus:border-[#C1A68D]"
                     >
                       <option value="" disabled>اختر الوحدة</option>
-                      <optgroup label="الاستديوهات الفندقية">
-                        {units.filter(u => u && u.id && (u.type === 'studio' || String(u.id).startsWith('b1-s') || String(u.id).startsWith('b2-s') || String(u.id).startsWith('p-s'))).sort((a, b) => String(a.id || '').localeCompare(String(b.id || ''), undefined, { numeric: true })).map(u => (
+                      <optgroup label="الاستديوهات الفندقية (مزار 1 و 2)">
+                        {units.filter(u => u && u.id && (String(u.id).startsWith('b1-s') || String(u.id).startsWith('b2-s') || String(u.id).startsWith('p-s'))).sort((a, b) => String(a.id || '').localeCompare(String(b.id || ''), undefined, { numeric: true })).map(u => (
                           <option key={u.id} value={u.id}>{u.title?.ar || u.id}</option>
                         ))}
                       </optgroup>
+                      {!isAkoura && (
+                      <optgroup label="★ Mazar Elite (31 - 35)">
+                        {units.filter(u => u && u.id && (String(u.id).startsWith('elite-s') || u.branch === 7)).sort((a, b) => String(a.id || '').localeCompare(String(b.id || ''), undefined, { numeric: true })).map(u => (
+                          <option key={u.id} value={u.id}>{u.title?.ar || u.id}</option>
+                        ))}
+                      </optgroup>
+                      )}
+                      {units.some(u => u && u.id && (String(u.id).startsWith('roof-s') || u.branch === 8)) && (
+                      <optgroup label="★ Mazar Roof (36)">
+                        {units.filter(u => u && u.id && (String(u.id).startsWith('roof-s') || u.branch === 8)).map(u => (
+                          <option key={u.id} value={u.id}>{u.title?.ar || u.id}</option>
+                        ))}
+                      </optgroup>
+                      )}
+                      {units.some(u => u && u.id && (String(u.id).startsWith('marina-s') || u.branch === 9)) && (
+                      <optgroup label="★ Mazar Marina (37 - 40)">
+                        {units.filter(u => u && u.id && (String(u.id).startsWith('marina-s') || u.branch === 9)).sort((a, b) => String(a.id || '').localeCompare(String(b.id || ''), undefined, { numeric: true })).map(u => (
+                          <option key={u.id} value={u.id}>{u.title?.ar || u.id}</option>
+                        ))}
+                      </optgroup>
+                      )}
                       {!isAkoura && (
                       <optgroup label="الشقق الفندقية">
                         {units.filter(u => u && u.id && u.type === 'apartment').sort((a, b) => String(a.id || '').localeCompare(String(b.id || ''), undefined, { numeric: true })).map(u => (
@@ -2110,6 +2136,7 @@ function ReportsContent() {
               </div>
               )}
               
+              {units.some(u => u && u.id && String(u.id).startsWith('p-s')) && (
               <div>
                 <div className="text-[9px] font-black text-[#C1A68D] uppercase tracking-[0.25em] px-3 mb-2">الاستديوهات الفندقية — مزار 3 (25-30)</div>
                 <div className="flex flex-wrap gap-1.5">
@@ -2134,8 +2161,63 @@ function ReportsContent() {
                     })}
                 </div>
               </div>
+              )}
 
-              {!isAkoura && (
+              {!isAkoura && units.some(u => u && u.id && (String(u.id).startsWith('elite-s') || u.branch === 7)) && (
+              <div>
+                <div className="text-[9px] font-black text-emerald-700 uppercase tracking-[0.25em] px-3 mb-2">★ Mazar Elite (31-35)</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {units
+                    .filter(u => u && u.id && (String(u.id).startsWith('elite-s') || u.branch === 7))
+                    .sort((a, b) => {
+                      const getNum = (u: any) => parseInt(String(u.id || '').replace('elite-s', ''), 10) || 99;
+                      return getNum(a) - getNum(b);
+                    })
+                    .map(u => {
+                      const isActive = selectedUnit === u.id;
+                      return (
+                        <button key={u.id} onClick={() => setSelectedUnit(u.id)}
+                          className={`px-3 py-2 rounded-xl text-[10px] font-black transition-all ${
+                            isActive
+                              ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-500/20'
+                              : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200'
+                          }`}>
+                          {u.title?.ar || u.id}
+                        </button>
+                      );
+                    })}
+                </div>
+              </div>
+              )}
+
+              {units.some(u => u && u.id && (String(u.id).startsWith('marina-s') || u.branch === 9)) && (
+              <div className="pt-2 border-t border-[#EAE4D9]/50">
+                <div className="text-[9px] font-black text-blue-700 uppercase tracking-[0.25em] px-3 mb-2">★ Mazar Marina (37-40)</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {units
+                    .filter(u => u && u.id && (String(u.id).startsWith('marina-s') || u.branch === 9))
+                    .sort((a, b) => {
+                      const getNum = (u: any) => parseInt(String(u.id || '').replace('marina-s', ''), 10) || 99;
+                      return getNum(a) - getNum(b);
+                    })
+                    .map(u => {
+                      const isActive = selectedUnit === u.id;
+                      return (
+                        <button key={u.id} onClick={() => setSelectedUnit(u.id)}
+                          className={`px-3 py-2 rounded-xl text-[10px] font-black transition-all ${
+                            isActive
+                              ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/20'
+                              : 'bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200'
+                          }`}>
+                          {u.title?.ar || u.id}
+                        </button>
+                      );
+                    })}
+                </div>
+              </div>
+              )}
+
+              {!isAkoura && units.some(u => u && u.id && u.type === 'apartment' && !String(u.id).startsWith('p-s')) && (
               <div>
                 <div className="text-[9px] font-black text-[#C1A68D] uppercase tracking-[0.25em] px-3 mb-2">الشقق الفندقية</div>
                 <div className="flex flex-wrap gap-1.5">
@@ -2148,6 +2230,29 @@ function ReportsContent() {
                       {u.title?.ar || u.id}
                     </button>
                   ))}
+                </div>
+              </div>
+              )}
+
+              {units.some(u => u && u.id && (String(u.id).startsWith('roof-s') || u.branch === 8)) && (
+              <div className="pt-2 border-t border-[#EAE4D9]/50">
+                <div className="text-[9px] font-black text-[#5B8C7A] uppercase tracking-[0.25em] px-3 mb-2">★ Mazar Roof (36)</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {units
+                    .filter(u => u && u.id && (String(u.id).startsWith('roof-s') || u.branch === 8))
+                    .map(u => {
+                      const isActive = selectedUnit === u.id;
+                      return (
+                        <button key={u.id} onClick={() => setSelectedUnit(u.id)}
+                          className={`px-4 py-2 rounded-xl text-[10px] font-black transition-all ${
+                            isActive
+                              ? 'bg-[#5B8C7A] text-white shadow-lg shadow-[#5B8C7A]/25'
+                              : 'bg-[#EEF5F2] text-[#2F5D4E] hover:bg-[#DFECE7] border border-[#5B8C7A]/35'
+                          }`}>
+                          {u.title?.ar || u.id}
+                        </button>
+                      );
+                    })}
                 </div>
               </div>
               )}
