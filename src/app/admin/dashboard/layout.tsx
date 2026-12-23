@@ -393,28 +393,35 @@ export default function AdminDashboardLayout({ children }: { children: React.Rea
             </span>
           </button>
 
-          <div className="flex items-center gap-4 md:gap-6">
+          <div className="flex items-center gap-2 sm:gap-4 md:gap-6">
             <button
-              onClick={() => { setShowSent(!showSent); setShowNotifs(false); }}
-              className={`p-3 rounded-xl transition-all relative ${showSent ? 'bg-[#2A2723] text-white' : 'bg-[#FDFBF7] text-[#7A7061] hover:text-[#2A2723] border border-[#EAE4D9]'}`}
+              onClick={() => window.location.reload()}
+              className="md:hidden p-2 rounded-xl bg-[#FDFBF7] text-[#2A2723] border border-[#EAE4D9] active:scale-95 transition-all"
+              title="تحديث"
+            >
+              <span className="text-base">🔄</span>
+            </button>
+            <button
+              onClick={() => { setShowSent(!showSent); setShowNotifs(false); setShowProfile(false); }}
+              className={`p-2 sm:p-3 rounded-xl transition-all relative ${showSent ? 'bg-[#2A2723] text-white' : 'bg-[#FDFBF7] text-[#7A7061] hover:text-[#2A2723] border border-[#EAE4D9]'}`}
               title="سجل الرسائل المرسلة"
             >
-              <span className="text-xl">📧</span>
+              <span className="text-lg sm:text-xl">📧</span>
               {sentMessages.length > 0 && !showSent && (
-                <span className="absolute top-2 right-2 w-2 h-2 bg-[#C1A68D] border-2 border-white rounded-full" />
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-[#C1A68D] border-2 border-white rounded-full" />
               )}
             </button>
             {showSent && (
-              <div className="absolute top-14 left-0 w-80 bg-white border border-[#EAE4D9] rounded-2xl shadow-2xl p-5 max-h-[450px] overflow-y-auto animate-scale-in custom-scrollbar">
+              <div className="fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:top-14 sm:left-0 sm:w-80 bg-white border border-[#EAE4D9] rounded-2xl shadow-2xl p-4 sm:p-5 max-h-[70vh] sm:max-h-[450px] overflow-y-auto animate-scale-in custom-scrollbar z-50">
                 <h4 className="text-xs font-black text-[#2A2723] uppercase mb-4 pb-2 border-b border-[#EAE4D9] tracking-widest">آخر الرسائل المرسلة</h4>
-                <div className="space-y-4">
+                <div className="space-y-3">
                   {sentMessages.map((m, i) => (
-                    <div key={i} className="p-3 rounded-xl bg-[#FDFBF7] border border-[#EAE4D9]/50 space-y-2">
+                    <div key={i} className="p-3 rounded-xl bg-[#FDFBF7] border border-[#EAE4D9]/50 space-y-1.5">
                       <div className="flex justify-between items-center text-[10px] font-black">
                         <span className="text-[#C1A68D]">{m.name}</span>
                         <span className="text-[#7A7061] font-bold">{m.time}</span>
                       </div>
-                      <p className="text-[10px] text-[#2A2723] leading-relaxed font-bold italic opacity-80 group-hover:opacity-100 transition-opacity">"{m.msg}"</p>
+                      <p className="text-[10px] text-[#2A2723] leading-relaxed font-bold italic opacity-80">"{m.msg}"</p>
                     </div>
                   ))}
                 </div>
@@ -428,6 +435,7 @@ export default function AdminDashboardLayout({ children }: { children: React.Rea
                 const nextOpen = !showNotifs;
                 setShowNotifs(nextOpen);
                 setShowSent(false);
+                setShowProfile(false);
                 if (nextOpen && unreadNotifs > 0) {
                   const marked = notifications.map((n: any) => ({ ...n, read: true }));
                   setNotifications(marked);
@@ -435,20 +443,20 @@ export default function AdminDashboardLayout({ children }: { children: React.Rea
                   try { localStorage.setItem('admin_notifs', JSON.stringify(marked)); } catch {}
                 }
               }}
-              className={`p-3 rounded-xl transition-all relative ${showNotifs ? 'bg-[#2A2723] text-white' : 'bg-[#FDFBF7] text-[#7A7061] hover:text-[#2A2723] border border-[#EAE4D9]'}`}
+              className={`p-2 sm:p-3 rounded-xl transition-all relative ${showNotifs ? 'bg-[#2A2723] text-white' : 'bg-[#FDFBF7] text-[#7A7061] hover:text-[#2A2723] border border-[#EAE4D9]'}`}
               title="التنبيهات"
             >
-              <span className="text-xl">🔔</span>
+              <span className="text-lg sm:text-xl">🔔</span>
               {unreadNotifs > 0 && !showNotifs && (
-                <span className="absolute top-2 right-2 w-2 h-2 bg-[#E63946] border-2 border-white rounded-full" />
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-[#E63946] border-2 border-white rounded-full" />
               )}
             </button>
             {showNotifs && (
-              <div className="absolute top-14 left-0 w-80 bg-white border border-[#EAE4D9] rounded-2xl shadow-2xl p-5 max-h-[450px] overflow-y-auto animate-scale-in custom-scrollbar">
+              <div className="fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:top-14 sm:left-0 sm:w-80 bg-white border border-[#EAE4D9] rounded-2xl shadow-2xl p-4 sm:p-5 max-h-[70vh] sm:max-h-[450px] overflow-y-auto animate-scale-in custom-scrollbar z-50">
                 <h4 className="text-xs font-black text-[#2A2723] uppercase mb-4 pb-2 border-b border-[#EAE4D9] tracking-widest">التنبيهات الذكية</h4>
                 <div className="space-y-3">
                   {notifications.map((n, i) => (
-                    <div key={i} className="text-[10px] p-4 rounded-xl bg-[#FDFBF7] border border-[#EAE4D9]/50 leading-relaxed font-bold text-[#2A2723]">
+                    <div key={i} className="text-[10px] p-3.5 rounded-xl bg-[#FDFBF7] border border-[#EAE4D9]/50 leading-relaxed font-bold text-[#2A2723]">
                       {n.msg}
                     </div>
                   ))}
@@ -503,9 +511,74 @@ export default function AdminDashboardLayout({ children }: { children: React.Rea
         </header>
 
         {/* Dynamic Content */}
-        <main className="flex-1 overflow-y-auto p-3 sm:p-5 md:p-8 custom-scrollbar">
+        <main className="flex-1 overflow-y-auto p-3 sm:p-5 md:p-8 pb-24 md:pb-8 custom-scrollbar">
           {children}
         </main>
+
+        {/* Fixed Mobile Bottom Navigation Bar */}
+        <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-xl border-t border-[#EAE4D9] shadow-[0_-4px_20px_rgba(0,0,0,0.06)] px-1.5 py-1.5" dir="rtl">
+          <div className="flex items-center justify-around gap-1">
+            {(() => {
+              const priorityHrefs = [
+                '/admin/dashboard',
+                '/admin/dashboard/reports',
+                '/admin/dashboard/treasury',
+                '/admin/dashboard/finance',
+                '/admin/dashboard/bookings',
+              ];
+              const shortLabels: Record<string, string> = {
+                '/admin/dashboard': 'الاستعراض',
+                '/admin/dashboard/reports': 'المصروفات',
+                '/admin/dashboard/treasury': 'الخزنة',
+                '/admin/dashboard/finance': 'الحسابات',
+                '/admin/dashboard/bookings': 'الطلبات',
+                '/admin/dashboard/units': 'الوحدات',
+                '/admin/dashboard/custody': 'العهدة',
+              };
+              const quickItems = priorityHrefs
+                .map(href => menuItems.find(m => m.href === href))
+                .filter(Boolean)
+                .slice(0, 4) as typeof menuItems;
+
+              return (
+                <>
+                  {quickItems.map((item) => {
+                    const isActive = pathname === item.href;
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        className={`flex-1 flex flex-col items-center justify-center py-1.5 px-1 rounded-xl transition-all relative ${
+                          isActive
+                            ? 'bg-[#2A2723] text-white shadow-sm'
+                            : 'text-[#7A7061] active:bg-[#FDFBF7]'
+                        }`}
+                      >
+                        <span className="text-base leading-none">{item.icon}</span>
+                        <span className="text-[9px] font-black mt-1 truncate max-w-full">
+                          {shortLabels[item.href] || item.name}
+                        </span>
+                        {item.href === '/admin/dashboard/bookings' && pendingBookingsCount > 0 && (
+                          <span className="absolute top-1 left-2 w-4 h-4 rounded-full bg-rose-500 text-white text-[8px] font-black flex items-center justify-center">
+                            {pendingBookingsCount}
+                          </span>
+                        )}
+                      </Link>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    onClick={() => setIsNavOpen(true)}
+                    className="flex-1 flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[#7A7061] active:bg-[#FDFBF7] transition-all"
+                  >
+                    <span className="text-base leading-none">☰</span>
+                    <span className="text-[9px] font-black mt-1">المزيد</span>
+                  </button>
+                </>
+              );
+            })()}
+          </div>
+        </nav>
       </div>
     </div>
   );

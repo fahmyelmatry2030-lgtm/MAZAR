@@ -322,6 +322,8 @@ function ReportsContent() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSavingNewRecord, setIsSavingNewRecord] = useState(false);
   const [saveStatus, setSaveStatus] = useState('');
+  const [isMobileAddFormOpen, setIsMobileAddFormOpen] = useState(false);
+  const [mobileReportView, setMobileReportView] = useState<'cards' | 'table'>('cards');
   const [editingBooking, setEditingBooking] = useState<any>(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [paymentSplits, setPaymentSplits] = useState<PaymentSplitItem[]>([
@@ -1890,9 +1892,20 @@ function ReportsContent() {
               </button>
             </div>
 
-            {/* ADD MANUAL RECORD INLINE FORM */}
-            <div className="no-print bg-white p-6 rounded-[2rem] border border-[#EAE4D9]/50 shadow-sm" dir="rtl">
-              <form id="add-record-form" onSubmit={handleSaveNewRecord} className="flex flex-col gap-4">
+            {/* ADD MANUAL RECORD INLINE FORM (Collapsible on mobile) */}
+            <div className="no-print bg-white p-4 sm:p-6 rounded-2xl sm:rounded-[2rem] border border-[#EAE4D9]/50 shadow-sm" dir="rtl">
+              <button
+                type="button"
+                onClick={() => setIsMobileAddFormOpen(v => !v)}
+                className="md:hidden w-full flex items-center justify-between py-2 px-3 rounded-xl bg-[#2A2723] text-white font-black text-xs shadow-sm active:scale-[0.99] transition-all"
+              >
+                <span className="flex items-center gap-2">
+                  <span>{isMobileAddFormOpen ? '➖' : '➕'}</span>
+                  <span>{isMobileAddFormOpen ? 'إخفاء نموذج إضافة حجز' : 'إضافة حجز جديد للجدول'}</span>
+                </span>
+                <span className="text-[#C1A68D]">{isMobileAddFormOpen ? '▲' : '▼'}</span>
+              </button>
+              <form id="add-record-form" onSubmit={handleSaveNewRecord} className={`${isMobileAddFormOpen ? 'flex mt-4' : 'hidden'} md:flex flex-col gap-4`}>
                 <div className="grid grid-cols-2 md:grid-cols-5 xl:grid-cols-9 gap-3">
                   <div className="space-y-1 col-span-2 xl:col-span-2">
                     <label className="text-[9px] font-black text-[#C1A68D] uppercase px-2">الاسم</label>
@@ -2431,36 +2444,160 @@ function ReportsContent() {
             </div>
 
             {/* Summary Cards */}
-            <div className="no-print grid grid-cols-2 md:grid-cols-4 gap-4" dir="rtl">
-              <div className="bg-white p-6 rounded-[1.5rem] border border-[#EAE4D9]/50 shadow-sm relative overflow-hidden group">
-                <div className="absolute top-0 right-0 w-16 h-16 bg-[#C1A68D]/5 rounded-full blur-2xl -mr-6 -mt-6 group-hover:bg-[#C1A68D]/10 transition-colors" />
-                <div className="text-[#7A7061] text-[9px] font-black mb-2 tracking-[0.15em] uppercase opacity-60">عدد الحجوزات</div>
-                <div className="text-3xl font-black text-[#2A2723]">{filteredBookings.length}</div>
+            <div className="no-print grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4" dir="rtl">
+              <div className="bg-white p-3.5 sm:p-6 rounded-2xl sm:rounded-[1.5rem] border border-[#EAE4D9]/50 shadow-sm relative overflow-hidden group">
+                <div className="text-[#7A7061] text-[9px] font-black mb-1 sm:mb-2 tracking-[0.1em] uppercase opacity-60">عدد الحجوزات</div>
+                <div className="text-xl sm:text-3xl font-black text-[#2A2723]">{filteredBookings.length}</div>
                 {filteredBookings.some((b: any) => b.isCarriedOver) && (
-                  <p className="text-[10px] font-bold text-[#8B6E4E] mt-1">
+                  <p className="text-[9px] sm:text-[10px] font-bold text-[#8B6E4E] mt-1">
                     ({filteredBookings.filter((b: any) => !b.isCarriedOver).length} جديد + {filteredBookings.filter((b: any) => b.isCarriedOver).length} ممتد)
                   </p>
                 )}
               </div>
-              <div className="bg-white p-6 rounded-[1.5rem] border border-[#EAE4D9]/50 shadow-sm relative overflow-hidden group">
-                <div className="absolute top-0 right-0 w-16 h-16 bg-green-500/5 rounded-full blur-2xl -mr-6 -mt-6 group-hover:bg-green-500/10 transition-colors" />
-                <div className="text-[#7A7061] text-[9px] font-black mb-2 tracking-[0.15em] uppercase opacity-60">إجمالي الإيرادات</div>
-                <div className="text-3xl font-black text-green-600">{totals.total.toLocaleString()} <small className="text-xs font-bold text-green-400">ج.م</small></div>
+              <div className="bg-white p-3.5 sm:p-6 rounded-2xl sm:rounded-[1.5rem] border border-[#EAE4D9]/50 shadow-sm relative overflow-hidden group">
+                <div className="text-[#7A7061] text-[9px] font-black mb-1 sm:mb-2 tracking-[0.1em] uppercase opacity-60">إجمالي الإيرادات</div>
+                <div className="text-xl sm:text-3xl font-black text-green-600">{totals.total.toLocaleString()} <small className="text-[10px] sm:text-xs font-bold text-green-400">ج.م</small></div>
               </div>
-              <div className="bg-white p-6 rounded-[1.5rem] border border-[#EAE4D9]/50 shadow-sm relative overflow-hidden group">
-                <div className="absolute top-0 right-0 w-16 h-16 bg-orange-500/5 rounded-full blur-2xl -mr-6 -mt-6 group-hover:bg-orange-500/10 transition-colors" />
-                <div className="text-[#7A7061] text-[9px] font-black mb-2 tracking-[0.15em] uppercase opacity-60">إجمالي العمولات</div>
-                <div className="text-3xl font-black text-orange-500">{totals.commission.toLocaleString()} <small className="text-xs font-bold text-orange-300">ج.م</small></div>
+              <div className="bg-white p-3.5 sm:p-6 rounded-2xl sm:rounded-[1.5rem] border border-[#EAE4D9]/50 shadow-sm relative overflow-hidden group">
+                <div className="text-[#7A7061] text-[9px] font-black mb-1 sm:mb-2 tracking-[0.1em] uppercase opacity-60">إجمالي العمولات</div>
+                <div className="text-xl sm:text-3xl font-black text-orange-500">{totals.commission.toLocaleString()} <small className="text-[10px] sm:text-xs font-bold text-orange-300">ج.م</small></div>
               </div>
-              <div className="bg-white p-6 rounded-[1.5rem] border border-[#EAE4D9]/50 shadow-sm relative overflow-hidden group">
-                <div className="absolute top-0 right-0 w-16 h-16 bg-[#C1A68D]/5 rounded-full blur-2xl -mr-6 -mt-6 group-hover:bg-[#C1A68D]/10 transition-colors" />
-                <div className="text-[#7A7061] text-[9px] font-black mb-2 tracking-[0.15em] uppercase opacity-60">صافي الأرباح</div>
-                <div className="text-3xl font-black text-[#C1A68D]">{totals.netValue.toLocaleString()} <small className="text-xs font-bold text-[#D5C5B3]">ج.م</small></div>
+              <div className="bg-white p-3.5 sm:p-6 rounded-2xl sm:rounded-[1.5rem] border border-[#EAE4D9]/50 shadow-sm relative overflow-hidden group">
+                <div className="text-[#7A7061] text-[9px] font-black mb-1 sm:mb-2 tracking-[0.1em] uppercase opacity-60">صافي الأرباح</div>
+                <div className="text-xl sm:text-3xl font-black text-[#C1A68D]">{totals.netValue.toLocaleString()} <small className="text-[10px] sm:text-xs font-bold text-[#D5C5B3]">ج.م</small></div>
               </div>
             </div>
 
+            {/* Mobile View Toggle (Cards vs Full Table) */}
+            <div className="no-print md:hidden flex items-center justify-between bg-white p-2 rounded-2xl border border-[#EAE4D9] shadow-xs" dir="rtl">
+              <span className="text-[11px] font-black text-[#2A2723] px-2">طريقة العرض:</span>
+              <div className="flex gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setMobileReportView('cards')}
+                  className={`px-3.5 py-1.5 rounded-xl text-[11px] font-black transition-all ${mobileReportView === 'cards' ? 'bg-[#2A2723] text-white shadow-sm' : 'bg-[#FDFBF7] text-[#7A7061]'}`}
+                >
+                  📱 كروت سريعة
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileReportView('table')}
+                  className={`px-3.5 py-1.5 rounded-xl text-[11px] font-black transition-all ${mobileReportView === 'table' ? 'bg-[#2A2723] text-white shadow-sm' : 'bg-[#FDFBF7] text-[#7A7061]'}`}
+                >
+                  📊 الجدول الكامل
+                </button>
+              </div>
+            </div>
+
+            {/* MOBILE CARDS VIEW (Zero Horizontal Scroll) */}
+            {mobileReportView === 'cards' && (
+              <div className="no-print md:hidden space-y-3" dir="rtl">
+                {allRows.filter((r: any) => r.hasData).length === 0 ? (
+                  <div className="bg-white rounded-2xl p-8 text-center text-xs font-bold text-[#7A7061] border border-[#EAE4D9]">
+                    لا توجد حجوزات مسجلة لهذه الوحدة في هذا الشهر.
+                  </div>
+                ) : (
+                  allRows.filter((r: any) => r.hasData).map((row: any) => (
+                    <div
+                      key={row.id}
+                      className={`bg-white rounded-2xl p-4 border shadow-sm space-y-3 ${
+                        row.isCarriedOver
+                          ? 'border-amber-300 bg-amber-50/30'
+                          : row.isFullyPaid
+                          ? 'border-emerald-200'
+                          : 'border-[#EAE4D9]'
+                      }`}
+                    >
+                      {/* Top row: Name + Payment Status */}
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-[10px] font-black text-[#C1A68D]">#{row.no || '—'}</span>
+                            <h4 className="font-black text-sm text-[#2A2723] truncate">{row.name}</h4>
+                            {row.isCarriedOver && (
+                              <span className="text-[9px] font-black bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">ممتد</span>
+                            )}
+                          </div>
+                          <div className="text-[11px] font-bold text-[#7A7061] mt-0.5" dir="ltr">
+                            📅 {formatDate(row.checkIn)} ➔ {formatDate(row.checkOut)} ({row.days} ليالي)
+                          </div>
+                        </div>
+                        <span className={`shrink-0 px-2.5 py-1 rounded-full text-[10px] font-black ${
+                          row.isFullyPaid
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : 'bg-rose-50 text-rose-700 border border-rose-200'
+                        }`}>
+                          {row.isFullyPaid ? '✅ خالص' : `متبقي ${Number(row.remainingAmount || 0).toLocaleString()}`}
+                        </span>
+                      </div>
+
+                      {/* Financial mini-grid */}
+                      <div className="grid grid-cols-3 gap-2 bg-[#FDFBF7] p-2.5 rounded-xl border border-[#EAE4D9]/60 text-center">
+                        <div>
+                          <div className="text-[9px] text-[#7A7061] font-bold">الإجمالي</div>
+                          <div className="text-xs font-black text-[#2A2723]">{Number(row.total || 0).toLocaleString()}</div>
+                        </div>
+                        <div>
+                          <div className="text-[9px] text-[#7A7061] font-bold">المدفوع</div>
+                          <div className="text-xs font-black text-emerald-700">{Number(row.paidAmount || 0).toLocaleString()}</div>
+                        </div>
+                        <div>
+                          <div className="text-[9px] text-[#7A7061] font-bold">الوسيط / المسئول</div>
+                          <div className="text-[10px] font-black text-[#9A7B5B] truncate">{row.brokerName || row.bookingManager || '—'}</div>
+                        </div>
+                      </div>
+
+                      {/* Quick 1-Tap Actions */}
+                      <div className="flex items-center gap-2 pt-1">
+                        {!row.isCarriedOver && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => openPaymentBreakdownModal(row)}
+                              className="flex-1 py-2 bg-emerald-600 text-white rounded-xl text-[11px] font-black active:scale-95 transition-all"
+                            >
+                              💳 الدفع / السداد
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const full = bookings.find((b: any) => b.id === row.id);
+                                if (full) openEditModal(full);
+                              }}
+                              className="px-3.5 py-2 bg-[#2A2723] text-white rounded-xl text-[11px] font-black active:scale-95 transition-all"
+                            >
+                              ✏️ تعديل
+                            </button>
+                          </>
+                        )}
+                        {row.phone && (
+                          <a
+                            href={`https://wa.me/${formatWhatsAppNumber(row.phone)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-3 py-2 bg-green-50 text-green-700 border border-green-200 rounded-xl text-[11px] font-black"
+                          >
+                            💬
+                          </a>
+                        )}
+                        {!row.isCarriedOver && (
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(row.id)}
+                            className="px-3 py-2 bg-red-50 text-red-600 border border-red-200 rounded-xl text-[11px] font-black active:scale-95 transition-all"
+                          >
+                            🗑️
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+
             {/* THE TABLE */}
-            <div ref={printRef} className="print-area bg-[#F8F5F0] rounded-[2rem] border-2 border-[#2A2723]/15 shadow-lg overflow-hidden">
+            <div ref={printRef} className={`print-area bg-[#F8F5F0] rounded-[2rem] border-2 border-[#2A2723]/15 shadow-lg overflow-hidden ${mobileReportView === 'cards' ? 'hidden md:block' : 'block'}`}>
               <div className="print-header">
                 <h2>مزار — تقرير حجوزات {selectedUnitInfo?.title?.ar || selectedUnit}</h2>
                 <p>{MONTHS_AR[selectedMonth]} {selectedYear}</p>

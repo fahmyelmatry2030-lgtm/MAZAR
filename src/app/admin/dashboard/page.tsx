@@ -35,6 +35,12 @@ export default function DashboardOverview() {
   const [notesVersion, setNotesVersion] = useState(0);
 
   useEffect(() => {
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      setOverviewZoom(85);
+    }
+  }, []);
+
+  useEffect(() => {
     const handleNotesUpdate = () => setNotesVersion((v) => v + 1);
     window.addEventListener('customer_notes_updated', handleNotesUpdate);
     return () => window.removeEventListener('customer_notes_updated', handleNotesUpdate);
