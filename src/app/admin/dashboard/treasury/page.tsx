@@ -413,8 +413,8 @@ export default function TreasuryPage() {
     }, 60);
   };
 
-  // طي وفتح قسم شجرة الخزنة وحسابات الشهر
-  const [isTreeExpanded, setIsTreeExpanded] = useState(true);
+  // طي وفتح شريط ملخص حسابات الشهر (الـ 5 كروت العلوية فقط)
+  const [isSummaryBarExpanded, setIsSummaryBarExpanded] = useState(true);
 
   // فلتر وبحث جدول الحجوزات
   const [bookingFilter, setBookingFilter] = useState<'all' | 'pending' | 'completed'>('all');
@@ -1401,27 +1401,21 @@ export default function TreasuryPage() {
       {error && <div className="bg-red-50 border border-red-200 text-red-600 rounded-2xl p-4 text-xs font-black">{error}</div>}
 
       {/* ── شجرة الخزنة المحاسبية التفاعلية (طبق الأصل لرسمة الورقة بالمليم) ── */}
-      <section className={`bg-gradient-to-b from-[#FDFBF7] via-white to-[#F8F5EE] border-2 border-[#D8C7B5] rounded-[2.5rem] shadow-xl transition-all ${isTreeExpanded ? 'p-6 md:p-8 space-y-6' : 'p-4 md:p-6'}`}>
+      <section className="bg-gradient-to-b from-[#FDFBF7] via-white to-[#F8F5EE] border-2 border-[#D8C7B5] rounded-[2.5rem] p-6 md:p-8 shadow-xl space-y-6">
         
         {/* شريط الإرشاد والتوجيه */}
-        <div className={`flex flex-col md:flex-row items-center justify-between gap-3 ${isTreeExpanded ? 'pb-4 border-b border-[#EAE4D9]' : ''}`}>
-          <button
-            type="button"
-            onClick={() => setIsTreeExpanded(prev => !prev)}
-            className="flex items-center gap-3 text-right cursor-pointer group"
-          >
+        <div className="flex flex-col md:flex-row items-center justify-between gap-3 pb-4 border-b border-[#EAE4D9]">
+          <div className="flex items-center gap-3">
             <div className="w-3.5 h-9 bg-amber-500 rounded-full shrink-0" />
             <div>
-              <h2 className="text-xl md:text-2xl font-black text-[#2A2723] group-hover:text-amber-700 transition-colors">
+              <h2 className="text-xl md:text-2xl font-black text-[#2A2723]">
                 شجرة الخزنة وحسابات شهر {MONTHS_AR[month]} {year}
               </h2>
               <p className="text-xs text-[#7A7061] font-bold mt-0.5">
-                {isTreeExpanded
-                  ? 'انقر على أي مربع في الشجرة لفتح ما يخصه فوراً في الجدول بالأسفل 👇'
-                  : 'تم طي الشجرة — اضغط لفتحها وعرض حسابات الشهر'}
+                انقر على أي مربع في الشجرة لفتح ما يخصه فوراً في الجدول بالأسفل 👇
               </p>
             </div>
-          </button>
+          </div>
           <div className="flex flex-wrap items-center justify-center gap-2">
             <div className="text-xs font-black bg-amber-50 text-amber-950 px-4 py-2.5 rounded-2xl border-2 border-amber-300 shadow-sm flex items-center gap-2">
               <span className="text-amber-800">المربع المفتوح حالياً:</span>
@@ -1438,18 +1432,18 @@ export default function TreasuryPage() {
             </div>
             <button
               type="button"
-              onClick={() => setIsTreeExpanded(prev => !prev)}
-              aria-expanded={isTreeExpanded}
+              onClick={() => setIsSummaryBarExpanded(prev => !prev)}
+              aria-expanded={isSummaryBarExpanded}
               className="flex items-center gap-1.5 px-4 py-2.5 rounded-2xl border-2 border-[#D8C7B5] bg-white hover:bg-amber-50 hover:border-amber-400 text-[#2A2723] text-xs font-black shadow-sm transition-all cursor-pointer"
             >
-              {isTreeExpanded ? (
+              {isSummaryBarExpanded ? (
                 <>
-                  <span>إخفاء</span>
+                  <span>إخفاء حسابات الشهر</span>
                   <ChevronUp size={16} className="text-amber-600" />
                 </>
               ) : (
                 <>
-                  <span>فتح الشجرة</span>
+                  <span>عرض حسابات الشهر</span>
                   <ChevronDown size={16} className="text-amber-600" />
                 </>
               )}
@@ -1457,9 +1451,8 @@ export default function TreasuryPage() {
           </div>
         </div>
 
-        {isTreeExpanded && (
-        <>
         {/* ── الشريط المحاسبي الموحد للشهر (موجز الحساب والمصروفات والأرباح) ── */}
+        {isSummaryBarExpanded && (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
           
           {/* 1. إجمالي الحساب */}
@@ -1558,6 +1551,7 @@ export default function TreasuryPage() {
           </button>
 
         </div>
+        )}
 
         {/* ── أسهم التفرع للمستوى الثالث: تفريعة ما تم تحصيله إلى 3 خانات فقط ── */}
         <div className="flex items-center justify-center gap-3 text-stone-400 font-bold text-xs py-1">
@@ -1794,8 +1788,6 @@ export default function TreasuryPage() {
             </div>
           </div>
         </div>
-        </>
-        )}
 
       </section>
 
