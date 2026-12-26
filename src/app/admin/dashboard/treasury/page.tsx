@@ -413,8 +413,8 @@ export default function TreasuryPage() {
     }, 60);
   };
 
-  // طي وفتح شريط ملخص حسابات الشهر (الـ 5 كروت العلوية فقط)
-  const [isSummaryBarExpanded, setIsSummaryBarExpanded] = useState(true);
+  // طي وفتح شريط ملخص حسابات الشهر (الـ 5 كروت العلوية فقط) - مغلق تلقائياً
+  const [isSummaryBarExpanded, setIsSummaryBarExpanded] = useState(false);
 
   // فلتر وبحث جدول الحجوزات
   const [bookingFilter, setBookingFilter] = useState<'all' | 'pending' | 'completed'>('all');
