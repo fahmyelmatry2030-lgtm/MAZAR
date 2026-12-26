@@ -2153,17 +2153,16 @@ const isUnitMatch = (b: any, unitId: string, unitTitleAr?: string) => {
                             ) : apt.nextGuest ? (
                               <div className="flex flex-col items-start gap-1">
                                 <div className="flex items-center gap-1.5 flex-wrap">
-                                  <span className="text-[10px] font-bold text-gray-500 bg-gray-200/70 px-1.5 py-0.5 rounded">شاغر اليوم</span>
-                                  <span className="text-[11px] font-black text-amber-950 bg-amber-100/90 border border-amber-300 px-2 py-0.5 rounded-md flex items-center gap-1 shadow-2xs">
-                                    <span className="text-amber-700 font-bold">قادم:</span>
+                                  <span className="text-[11px] font-black text-indigo-950 bg-indigo-100/90 border border-indigo-400 px-2 py-0.5 rounded-lg flex items-center gap-1.5 shadow-xs">
+                                    <span className="bg-indigo-600 text-white font-black text-[10px] px-1.5 py-0.5 rounded">قادم</span>
                                     <button
                                       type="button"
                                       onClick={() => openCustomerProfile(apt.nextGuest, apt.nextPhone, 'history')}
-                                      className="hover:underline font-black text-amber-950 truncate max-w-[130px]"
+                                      className="hover:underline font-black text-indigo-950 truncate max-w-[130px] cursor-pointer"
                                     >
                                       {apt.nextGuest}
                                     </button>
-                                    <span className="text-stone-600 font-bold text-[10px]" dir="ltr">({formatMiniDate(apt.nextCheckIn)})</span>
+                                    <span className="text-indigo-700 font-bold text-[10px]" dir="ltr">({formatMiniDate(apt.nextCheckIn)})</span>
                                     {hasCustomerProfileNote(apt.nextPhone, apt.nextGuest) && (
                                       <button
                                         type="button"
