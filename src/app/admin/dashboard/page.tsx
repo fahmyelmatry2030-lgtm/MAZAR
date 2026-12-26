@@ -2150,31 +2150,70 @@ const isUnitMatch = (b: any, unitId: string, unitTitleAr?: string) => {
                                   </button>
                                 )}
                               </div>
-                            ) : apt.nextGuest ? (
-                              <div className="flex flex-col items-start gap-1">
-                                <div className="flex items-center gap-1.5 flex-wrap">
-                                  <span className="text-[11px] font-black text-indigo-950 bg-indigo-100/90 border border-indigo-400 px-2 py-0.5 rounded-lg flex items-center gap-1.5 shadow-xs">
-                                    <span className="bg-indigo-600 text-white font-black text-[10px] px-1.5 py-0.5 rounded">قادم</span>
+                            ) : apt.isCheckingOut && apt.leavingGuest ? (
+                              <div className="flex flex-col gap-1.5 items-start justify-center">
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => openCustomerProfile(apt.leavingGuest, apt.leavingPhone, 'history')}
+                                    className="text-rose-600 hover:underline font-black text-xs text-right truncate max-w-[160px] cursor-pointer"
+                                  >
+                                    🛫 {apt.leavingGuest}
+                                  </button>
+                                  {hasCustomerProfileNote(apt.leavingPhone, apt.leavingGuest) && (
+                                    <button
+                                      type="button"
+                                      onClick={() => openCustomerProfile(apt.leavingGuest, apt.leavingPhone, 'notes')}
+                                      className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-amber-400 hover:bg-amber-500 text-stone-900 shadow-xs hover:scale-110 active:scale-95 transition-all cursor-pointer text-[10px] font-black shrink-0 border border-amber-500"
+                                      title={`ملاحظة عميل: ${getCustomerProfileNote(apt.leavingPhone, apt.leavingGuest)}`}
+                                    >
+                                      ⭐
+                                    </button>
+                                  )}
+                                </div>
+                                {apt.nextGuest && (
+                                  <div className="flex items-center gap-1.5">
                                     <button
                                       type="button"
                                       onClick={() => openCustomerProfile(apt.nextGuest, apt.nextPhone, 'history')}
-                                      className="hover:underline font-black text-indigo-950 truncate max-w-[130px] cursor-pointer"
+                                      className="text-emerald-600 hover:underline font-black text-xs text-right truncate max-w-[160px] cursor-pointer"
                                     >
-                                      {apt.nextGuest}
+                                      🛬 {apt.nextGuest}
                                     </button>
-                                    <span className="text-indigo-700 font-bold text-[10px]" dir="ltr">({formatMiniDate(apt.nextCheckIn)})</span>
+                                    <span className="text-emerald-700 font-bold text-[10px]" dir="ltr">({formatMiniDate(apt.nextCheckIn)})</span>
                                     {hasCustomerProfileNote(apt.nextPhone, apt.nextGuest) && (
                                       <button
                                         type="button"
                                         onClick={() => openCustomerProfile(apt.nextGuest, apt.nextPhone, 'notes')}
-                                        className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-amber-400 hover:bg-amber-500 text-stone-900 shadow-xs hover:scale-110 active:scale-95 transition-all cursor-pointer text-[9px] font-black shrink-0 border border-amber-500"
+                                        className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-amber-400 hover:bg-amber-500 text-stone-900 shadow-xs hover:scale-110 active:scale-95 transition-all cursor-pointer text-[10px] font-black shrink-0 border border-amber-500"
                                         title={`ملاحظة عميل: ${getCustomerProfileNote(apt.nextPhone, apt.nextGuest)}`}
                                       >
                                         ⭐
                                       </button>
                                     )}
-                                  </span>
-                                </div>
+                                  </div>
+                                )}
+                              </div>
+                            ) : apt.nextGuest ? (
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => openCustomerProfile(apt.nextGuest, apt.nextPhone, 'history')}
+                                  className="text-emerald-600 hover:underline font-black text-xs text-right truncate max-w-[160px] cursor-pointer"
+                                >
+                                  🛬 {apt.nextGuest}
+                                </button>
+                                <span className="text-emerald-700 font-bold text-[10px]" dir="ltr">({formatMiniDate(apt.nextCheckIn)})</span>
+                                {hasCustomerProfileNote(apt.nextPhone, apt.nextGuest) && (
+                                  <button
+                                    type="button"
+                                    onClick={() => openCustomerProfile(apt.nextGuest, apt.nextPhone, 'notes')}
+                                    className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-amber-400 hover:bg-amber-500 text-stone-900 shadow-xs hover:scale-110 active:scale-95 transition-all cursor-pointer text-[10px] font-black shrink-0 border border-amber-500"
+                                    title={`ملاحظة عميل: ${getCustomerProfileNote(apt.nextPhone, apt.nextGuest)}`}
+                                  >
+                                    ⭐
+                                  </button>
+                                )}
                               </div>
                             ) : (
                               <span className="text-gray-300 font-normal">—</span>
